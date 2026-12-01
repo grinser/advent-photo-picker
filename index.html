@@ -327,12 +327,22 @@ try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } cat
 if (S.pver !== D.pver) { S.names = {}; S.merge = {}; S.hide = []; S.pver = D.pver; }  /* Personen neu berechnet: alte Namen passen nicht mehr */
 { const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { S.merge[k] = D.merge0[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
 const byName = new Map(P.map(p => [p.f, p]));
-let sel = new Set(S.sel.filter(f => byName.has(f))), rej = new Set(S.rej.filter(f => byName.has(f)));
-const state = () => ({sel: [...sel], rej: [...rej], fin: [...fin], cover: cover, names: S.names, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: S.cp, pin: S.pin, seen: [...seen], last: lastSeen});
+/* Auswahlen zu Fotos, die in dieser data.js fehlen (anderer Ordner, anderer Zeitraum), werden nicht angezeigt, aber
+   unverändert mitgespeichert. Sonst löscht der nächste Klick nach einem neuen Lauf die Auswahl eines anderen Fotostands. */
+const arr = v => Array.isArray(v) ? v.filter(f => typeof f === "string") : [];
+function keepOf(j) {
+  const out = f => !byName.has(f), pick = o => { const r = {}; if (isObj(o)) Object.keys(o).filter(out).forEach(f => { r[f] = o[f]; }); return r; };
+  const ks = arr(j.sel).filter(out), kset = new Set(ks);
+  return {sel: ks, rej: arr(j.rej).filter(out), fin: arr(j.fin).filter(f => out(f) && kset.has(f)), cover: arr([j.cover, j.kcover]).find(f => f && out(f)) || "", cp: pick(j.cp), pin: pick(j.pin)};
+}
+const isObj = o => o && typeof o === "object" && !Array.isArray(o);
+let keep = keepOf(S);
+let sel = new Set(arr(S.sel).filter(f => byName.has(f))), rej = new Set(arr(S.rej).filter(f => byName.has(f)));
+const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.cover, kcover: cover ? keep.cover : "", names: S.names, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, keep.cp, S.cp), pin: Object.assign({}, keep.pin, S.pin), seen: [...seen], last: lastSeen});
 let seen = new Set(S.seen || []), lastSeen = S.last || "";
 /* Zwei Stufen: Vorauswahl (sel, beliebig viele) -> Finale (fin, Türchen) + ein Titelbild (cover). Das Finale darf mehr als 24
    Bilder haben (weiches Limit); nummeriert nach Datum wird erst bei höchstens 24, und der Export braucht genau 24. */
-let fin = new Set((S.fin || []).filter(f => sel.has(f))), cover = byName.has(S.cover) ? S.cover : "";
+let fin = new Set(arr(S.fin).filter(f => sel.has(f))), cover = arr([S.cover, S.kcover]).find(f => byName.has(f)) || "";
 const isQuer = p => p.w > p.h;
 let toastTimer = 0;
 function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800); }
@@ -651,7 +661,6 @@ function drawCrop() {
    1 = rechts/unten. Nur eine Vorgabe: export.py schneidet nichts, es schreibt die Werte nach calendar-photos/crops.json. */
 let cropGeo = null, drag = null;
 /* Werte aus einer Sicherungsdatei nur übernehmen, wenn sie passen: sie landen im Export-Befehl */
-const isObj = o => o && typeof o === "object" && !Array.isArray(o);
 function cleanCp(o) { const r = {}; if (isObj(o)) Object.keys(o).forEach(f => { if (!byName.has(f) || !isObj(o[f])) return; ["d", "q", "h"].forEach(k => { const v = o[f][k]; if (Array.isArray(v) && v.length === 2 && v.every(x => typeof x === "number" && x >= 0 && x <= 1)) (r[f] = r[f] || {})[k] = v; }); }); return r; }
 function cleanPin(o) { const r = {}; if (isObj(o)) Object.keys(o).forEach(f => { const n = o[f]; if (byName.has(f) && Number.isInteger(n) && n >= 1 && n <= MAX) r[f] = n; }); return r; }
 const cpGet = (p, k) => (S.cp[p.f] || {})[k] || [.5, .5];
@@ -850,7 +859,7 @@ $("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle
 $("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
 $("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
 $("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state(), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
-$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); sel = new Set((j.sel || []).filter(x => byName.has(x))); rej = new Set((j.rej || []).filter(x => byName.has(x))); fin = new Set((j.fin || []).filter(x => sel.has(x))); cover = byName.has(j.cover) ? j.cover : ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
+$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!isObj(j)) throw 0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = arr([j.cover, j.kcover]).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
@@ -893,6 +902,7 @@ $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori;
 applyMerge();
 applyPlaces();
 render();
+if (keep.sel.length && P.length) toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again."));
 if (anchor) scrollToFile(anchor);
 if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }
 </script>

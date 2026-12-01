@@ -32,6 +32,10 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Fixed
 
+- Your picks are no longer lost when the page opens with photos from another folder or another first day. Stars,
+  doors, the cover, door numbers and crops of photos that are not in the current `data.js` stay saved and come back
+  when you load that set again. The same holds when you load a selection file. A note tells you how many picks are
+  kept this way.
 - In the large view, the photos on the right no longer overlap when a burst has many photos.
 - Closing the large view scrolls the gallery back to the last photo you looked at. If that photo is not in the
   gallery (sorted out, already seen, or opened from the row on the right), it scrolls to the nearest photo by time.
