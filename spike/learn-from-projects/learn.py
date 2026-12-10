@@ -77,8 +77,9 @@ def open_sqlite(path):
             blob_i = next((i for i, v in enumerate(vals) if isinstance(v, (bytes, memoryview))), None)
             if name is None or blob_i is None:
                 continue
-            if name.lower().endswith(".mcf") and xml is None:
-                xml = bytes(vals[blob_i])
+            if name.lower().endswith(".mcf"):
+                xml = xml or []
+                xml.append(bytes(vals[blob_i]))
             else:
                 col = cols[blob_i]
                 cont[os.path.basename(name)] = (lambda t=table, c=col, r=rowid: bytes(
@@ -86,6 +87,34 @@ def open_sqlite(path):
     if xml is None:
         raise ValueError("no .mcf inside")
     return xml, cont
+
+
+def as_xml(data):
+    """Unpacks and cleans the stored .mcf bytes. Several candidates: the first that parses wins."""
+    import gzip, zlib
+    cands = data if isinstance(data, list) else [data]
+    errors = []
+    for raw in sorted(cands, key=len, reverse=True):
+        for step in (lambda b: b, gzip.decompress, zlib.decompress, lambda b: zlib.decompress(b, -15)):
+            try:
+                b = step(raw)
+            except Exception:
+                continue
+            if b[:2] in (b"\xff\xfe", b"\xfe\xff"):
+                b = b.decode("utf-16").encode("utf-8")
+            i = b.find(b"<")
+            if i < 0:
+                continue
+            b = b[i:].rstrip(b"\x00 \r\n\t")
+            try:
+                return ET.fromstring(b)
+            except ET.ParseError as e:
+                errors.append(f"{e} | Anfang {raw[:4].hex()} Länge {len(raw)}")
+    DIAG.extend(errors[:1] or [f"kein XML | Anfang {cands[0][:4].hex()} Länge {len(cands[0])}"])
+    raise ET.ParseError("no parsable .mcf")
+
+
+DIAG = []
 
 
 def open_zip(path):
@@ -198,15 +227,35 @@ def orient(w, h):
     return "quer" if r > 1.05 else "hoch" if r < 0.95 else "quadrat"
 
 
+def project_date(root):
+    """Creation date stored in the project (savetime or creationDate), if any."""
+    for e in root.iter():
+        for k in ("creationDate", "savetime"):
+            v = e.get(k)
+            if not v:
+                continue
+            if v.isdigit():
+                try:
+                    return datetime.datetime.fromtimestamp(int(v) / (1000 if len(v) > 11 else 1))
+                except (ValueError, OSError):
+                    continue
+            for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%d.%m.%Y %H:%M:%S", "%Y-%m-%d"):
+                try:
+                    return datetime.datetime.strptime(v[:19], fmt)
+                except ValueError:
+                    pass
+    return None
+
+
 def analyse(path, schema):
     xml, cont = open_project(path)
-    root = ET.fromstring(xml)
+    root = as_xml(xml)
     for e in root.iter():
         schema[local(e.tag)].update(e.attrib.keys())
     proj = {
         "root": local(root.tag),
         "product": {k: v for k, v in root.attrib.items() if SAFE_ATTRS.search(k)},
-        "saved": datetime.datetime.fromtimestamp(os.path.getmtime(path)),
+        "saved": project_date(root) or datetime.datetime.fromtimestamp(os.path.getmtime(path)),
         "pages": [],
         "contained": len(cont),
     }
@@ -289,13 +338,13 @@ def report(projects, schema, show_schema):
             age = [(p["saved"] - d).days / 30.4 for d in dates]
             P(f"   Aufnahmedatum: {min(dates):%Y-%m} bis {max(dates):%Y-%m}, Alter beim Speichern Median {med(age)} Monate")
             # page order vs. photo month (for calendars: does page k show month k?)
-            normal = [pg for pg in pages if pg["images"]]
+            normal = [pg for pg in pages if pg["images"] and "cover" not in (pg["type"] or "")]
             diffs = collections.Counter()
             for k, pg in enumerate(normal):
                 for i in pg["images"]:
                     if i["meta"] and i["meta"]["date"]:
                         diffs[(i["meta"]["date"].month - 1 - k) % 12] += 1
-            P("   Aufnahmemonat minus Seitenposition (0 = passt zur Seite ab Seite 1): "
+            P("   Aufnahmemonat minus Seitenposition (0 = Foto aus dem Monat der Seite, Titel nicht gezählt): "
               + ", ".join(f"{k:+d}:{v}" for k, v in sorted(diffs.items())))
         rep = sum(1 for i in imgs if i["meta"] and len(seen[i["meta"]["key"]]) > 1)
         P(f"   Fotos, die auch in einem anderen Projekt vorkommen: {rep}")
@@ -333,6 +382,8 @@ def main():
         projects.append(p)
     exts = collections.Counter(os.path.splitext(x)[1].lower() for x in paths)
     print("Gefunden: " + (", ".join(f"{k} {v}" for k, v in exts.items()) or "nichts"))
+    for d in DIAG:
+        print("   Grund: " + d)
     if DENIED:
         print(f"Ordner ohne Zugriff: {len(DENIED)} (macOS: dem Terminal Zugriff auf den Bilder-Ordner geben)")
     if failed:
