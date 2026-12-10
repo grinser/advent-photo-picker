@@ -115,13 +115,70 @@ def copies(roots):
                     continue
                 kind, src = learn.resolve(info, cont, os.path.dirname(path), root.get("imagedir"))
                 h = hash_photo(src) if src is not None else None
-                yield label, product, k, page.get("type"), h
+                name = os.path.basename((info.get("file") or "").replace("\\", "/").split(":", 1)[-1])
+                yield label, product, k, page.get("type"), h, name
+
+
+def wider_search(rows, per_proj, lib, folders, done_roots):
+    """Missing originals: find files with the copy's name (or stem) elsewhere, accept them if the hash agrees."""
+    missing = [r for r in rows if not r["original"] and r.get("copy_name")]
+    if not missing:
+        return
+    want = collections.defaultdict(list)
+    for r in missing:
+        n = r["copy_name"].lower()
+        want[n].append(r)
+        want[os.path.splitext(n)[0]].append(r)
+    home = os.path.realpath(os.path.expanduser("~"))
+    skip_top = {os.path.join(home, "Library")}
+    found, where, looked = 0, collections.Counter(), 0
+    for folder in folders:
+        for d, dirs, files in os.walk(os.path.expanduser(folder), onerror=learn.DENIED.append):
+            rd = os.path.realpath(d)
+            dirs[:] = [x for x in dirs if not x.startswith(".") and not x.endswith(learn.SKIP_DIRS)
+                       and os.path.join(rd, x) not in skip_top]
+            for f in files:
+                fl = f.lower()
+                hits = want.get(fl, []) + want.get(os.path.splitext(fl)[0], [])
+                hits = list({id(r): r for r in hits if not r["original"]}.values())
+                if not hits or not fl.endswith(PHOTO_EXTS):
+                    continue
+                p = os.path.join(d, f)
+                looked += 1
+                h = hash_photo(p)
+                if not h:
+                    continue
+                for r in hits:
+                    if r["copy_hash"] is None:   # copy missing in the project: the name is all we have
+                        if p not in r.setdefault("name_only", []):
+                            r["name_only"].append(p)
+                        continue
+                    if bin(h[0] ^ r["copy_hash"]).count("1") <= NEAR and not r["original"]:
+                        r.update(original=p, distance=bin(h[0] ^ r["copy_hash"]).count("1"), candidates=1, wider=1)
+                        lib[p] = list(h)
+                        per_proj[r["project"]]["kein Original gefunden"] -= 1
+                        per_proj[r["project"]]["Original gefunden (erweiterte Suche)"] += 1
+                        found += 1
+                        rel = os.path.relpath(rd, home)
+                        where["Laufwerk" if rd.startswith("/Volumes/") else "~/" + rel.split(os.sep)[0] if not rel.startswith("..") else "anderswo"] += 1
+    name_only = [r for r in missing if r.get("name_only")]
+    for r in name_only:
+        if len(r["name_only"]) == 1:   # unique name: use it, but mark it as uncertain
+            r.update(original=r["name_only"][0], uncertain=1)
+            lib[r["original"]] = list(hash_photo(r["original"]) or [0, None, None, None])
+    print(f"Ohne Kopie im Projekt: {sum(1 for r in missing if r['copy_hash'] is None)}, Name eindeutig gefunden "
+          f"{sum(1 for r in name_only if len(r['name_only']) == 1)}, mehrdeutig {sum(1 for r in name_only if len(r['name_only']) > 1)}"
+          " (nur Name, unsicher, fürs Lernen nicht verwendet)")
+    print(f"Erweiterte Suche: {len(missing)} fehlende, {looked} Dateien mit passendem Namen geprüft, {found} gefunden"
+          + (" (" + ", ".join(f"{k} {v}" for k, v in where.most_common()) + ")" if where else ""))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("roots", nargs="*", default=["~/Pictures"])
     ap.add_argument("--out", default=learn.OUT)
+    ap.add_argument("--wider", nargs="*", default=None, metavar="FOLDER",
+                    help="look for missing originals by file name in these folders too (default with no folder: ~ and /Volumes)")
     a = ap.parse_args()
     for r in a.roots:
         learn.common.outside_photos(a.out, os.path.expanduser(r))
@@ -138,32 +195,38 @@ def main():
     # pair each copy with its original
     rows, per_proj = [], collections.defaultdict(collections.Counter)
     products = {}
-    for label, product, k, ptype, h in used:
+    for label, product, k, ptype, h, cname in used:
         products[label] = product
         c = per_proj[label]
         c["Fotos"] += 1
         if not h:
             c["Kopie nicht lesbar"] += 1
+            rows.append({"project": label, "page": k, "page_type": ptype, "original": None, "copy_hash": None,
+                         "copy_name": cname})
             continue
         d = popcount(lib_h ^ np.uint64(h[0])) if len(lib_h) else np.zeros(0)
         cand = np.nonzero(d <= NEAR)[0]
         if not len(cand):
             c["kein Original gefunden"] += 1
-            rows.append({"project": label, "page": k, "page_type": ptype, "original": None, "copy_hash": h[0]})
+            rows.append({"project": label, "page": k, "page_type": ptype, "original": None, "copy_hash": h[0],
+                         "copy_name": cname})
             continue
         best = max(cand, key=lambda i: (lib[lib_paths[i]][2] or 0) * (lib[lib_paths[i]][3] or 0))
         c["Original gefunden"] += 1
         if len(cand) > 1:
             c["mehrere Kandidaten"] += 1
         rows.append({"project": label, "page": k, "page_type": ptype, "original": lib_paths[best],
-                     "distance": int(d[best]), "candidates": int(len(cand)), "copy_hash": h[0]})
+                     "distance": int(d[best]), "candidates": int(len(cand)), "copy_hash": h[0], "copy_name": cname})
+
+    if a.wider is not None:
+        wider_search(rows, per_proj, lib, a.wider or ["~", "/Volumes"], a.roots)
 
     print(f"\n{len(per_proj)} Projekte\n")
     for label, c in per_proj.items():
-        print(f"== {label} {products[label]}: " + ", ".join(f"{k} {v}" for k, v in c.items()))
+        print(f"== {label} {products[label]}: " + ", ".join(f"{k} {v}" for k, v in c.items() if v))
 
     # repeats between projects, from the copies themselves
-    hs = [(r["project"], r["copy_hash"]) for r in rows]
+    hs = [(r["project"], r["copy_hash"]) for r in rows if r["copy_hash"] is not None]
     pairs = collections.Counter()
     for i in range(len(hs)):
         for j in range(i + 1, len(hs)):
@@ -175,7 +238,7 @@ def main():
     print("\nGewählt im Vergleich zu allen Fotos desselben Zeitraums:")
     lib_dates = {p: v[1] for p, v in lib.items() if v[1]}
     for label in per_proj:
-        mine = [r for r in rows if r["project"] == label and r["original"]]
+        mine = [r for r in rows if r["project"] == label and r["original"] and not r.get("uncertain")]
         dates = sorted(lib[r["original"]][1] for r in mine if lib[r["original"]][1])
         if len(dates) < 5:
             continue
