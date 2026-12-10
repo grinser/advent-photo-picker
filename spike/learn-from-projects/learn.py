@@ -131,19 +131,31 @@ def as_xml(data):
             i = b.find(b"<")
             if i < 0:
                 continue
-            b = b[i:].rstrip(b"\x00 \r\n\t")
+            # the document ends at the first NUL; after it can follow the rest of an older, longer save
+            b = b[i:].split(b"\x00", 1)[0].rstrip(b" \r\n\t")
             try:
                 return ET.fromstring(b)
             except ET.ParseError as e:
                 err = e
-            # some files are padded to a fixed size: cut after the root element's closing tag
+            # some files are padded to a fixed size, and the padding can hide the rest of an older, longer save:
+            # cut after the FIRST closing tag of the root element
             m = re.search(rb"<([A-Za-z_][\w.:-]*)[\s>/]", re.sub(rb"<\?.*?\?>|<!--.*?-->", b"", b[:4096], flags=re.S))
-            end = b.rfind(b"</" + m.group(1) + b">") if m else -1
+            end = b.find(b"</" + m.group(1) + b">") if m else -1
             if end > 0:
+                b = b[:end + len(m.group(1)) + 3]
                 try:
-                    return ET.fromstring(b[:end + len(m.group(1)) + 3])
+                    return ET.fromstring(b)
                 except ET.ParseError as e2:
                     err = e2
+                # last resort: drop bytes XML does not allow (control characters, broken UTF-8)
+                text = b.decode("utf-8", errors="replace")
+                text = re.sub("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", text)
+                try:
+                    root = ET.fromstring(text.encode("utf-8"))
+                    REPAIRED.append(1)
+                    return root
+                except ET.ParseError as e3:
+                    err = e3
             tail = b[len(b) - 16:].hex() if len(b) > 16 else ""
             errors.append(f"{err} | Anfang {raw[:4].hex()} Länge {len(raw)} | Ende-Tag {'ja' if end > 0 else 'nein'} "
                           f"| letzte 16 Bytes {tail}")
@@ -152,6 +164,7 @@ def as_xml(data):
 
 
 DIAG = []
+REPAIRED = []
 
 
 def open_zip(path):
@@ -235,7 +248,7 @@ def photo_meta(src):
         return None
 
 
-def resolve(info, cont, project_dir):
+def resolve(info, cont, project_dir, imagedir=None):
     """Finds the photo for an area: the linked original first, then the copy in the project."""
     if info.get("orig"):
         p = info["orig"][7:] if info["orig"].startswith("file://") else info["orig"]
@@ -249,6 +262,12 @@ def resolve(info, cont, project_dir):
         rel = os.path.join(project_dir, f)
         if not f.startswith(("safecontainer:", "/")) and os.path.isfile(rel):
             return "original", rel
+        if imagedir:   # <fotobook imagedir="..."> names the folder of the originals
+            d = imagedir[7:] if imagedir.startswith("file://") else imagedir
+            d = d if os.path.isabs(d) else os.path.join(project_dir, d)
+            cand = os.path.join(d, base)
+            if os.path.isfile(cand):
+                return "original", cand
         if base in cont:
             src = cont[base]()
             return "copy", src
@@ -306,7 +325,7 @@ def analyse(path, schema):
             if "image" not in info["type"] and "file" not in info:
                 pg["other"] += 1
                 continue
-            kind, src = resolve(info, cont, os.path.dirname(path))
+            kind, src = resolve(info, cont, os.path.dirname(path), root.get("imagedir"))
             meta = photo_meta(src) if src is not None else None
             img = {"area": info, "source": kind, "meta": meta,
                    "path": src if kind == "original" else None}
@@ -423,6 +442,8 @@ def main():
     print("Gefunden: " + (", ".join(f"{k} {v}" for k, v in exts.items()) or "nichts"))
     for d in DIAG:
         print("   Grund: " + d)
+    if REPAIRED:
+        print(f"Repariert (ungültige Zeichen entfernt): {len(REPAIRED)}")
     if DENIED:
         print(f"Ordner ohne Zugriff: {len(DENIED)} (macOS: dem Terminal Zugriff auf den Bilder-Ordner geben)")
     if failed:
