@@ -67,8 +67,9 @@ def open_project(path):
 
 
 def open_sqlite(path):
+    """CEWE splits big files into several rows (4 MiB each): the parts of one name are joined in order."""
     db = sqlite3.connect("file:" + path + "?mode=ro&immutable=1", uri=True)
-    xml, cont = None, {}
+    parts = collections.defaultdict(list)   # (table, blob column, name) -> [(order, rowid)]
     for (table,) in db.execute("select name from sqlite_master where type='table'"):
         cols = [r[1] for r in db.execute(f'pragma table_info("{table}")')]
         for row in db.execute(f'select rowid, * from "{table}"'):
@@ -77,13 +78,29 @@ def open_sqlite(path):
             blob_i = next((i for i, v in enumerate(vals) if isinstance(v, (bytes, memoryview))), None)
             if name is None or blob_i is None:
                 continue
-            if name.lower().endswith(".mcf"):
-                xml = xml or []
-                xml.append(bytes(vals[blob_i]))
-            else:
-                col = cols[blob_i]
-                cont[os.path.basename(name)] = (lambda t=table, c=col, r=rowid: bytes(
-                    db.execute(f'select "{c}" from "{t}" where rowid=?', (r,)).fetchone()[0]))
+            ints = tuple(v for v in vals if isinstance(v, int))
+            parts[(table, cols[blob_i], name)].append((ints, rowid))
+
+    def ordered(rows):
+        # an integer column whose values differ within the group is the part number; else the row order
+        for k in range(len(rows[0][0])):
+            vals = [r[0][k] if k < len(r[0]) else None for r in rows]
+            if len(rows) > 1 and None not in vals and len(set(vals)) == len(rows):
+                return [r[1] for r in sorted(rows, key=lambda r: r[0][k])]
+        return sorted(r[1] for r in rows)
+
+    def joined(table, col, rowids):
+        return b"".join(bytes(db.execute(f'select "{col}" from "{table}" where rowid=?', (r,)).fetchone()[0])
+                        for r in rowids)
+
+    xml, cont = None, {}
+    for (table, col, name), rows in parts.items():
+        rowids = ordered(rows)
+        if name.lower().endswith(".mcf"):
+            xml = xml or []
+            xml.append(joined(table, col, rowids))
+        else:
+            cont[os.path.basename(name)] = (lambda t=table, c=col, r=rowids: joined(t, c, r))
     if xml is None:
         raise ValueError("no .mcf inside")
     return xml, cont
