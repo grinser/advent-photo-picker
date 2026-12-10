@@ -103,7 +103,16 @@ def open_sqlite(path):
             cont[os.path.basename(name)] = (lambda t=table, c=col, r=rowids: joined(t, c, r))
     if xml is None:
         raise ValueError("no .mcf inside")
+    shape = []
+    for (table,) in db.execute("select name from sqlite_master where type='table'"):
+        cols = [f"{r[1]}:{r[2]}" for r in db.execute(f'pragma table_info("{table}")')]
+        n = db.execute(f'select count(*) from "{table}"').fetchone()[0]
+        shape.append(f"{table}({', '.join(cols)}) {n} Zeilen")
+    SHAPE[path] = "; ".join(shape) + f"; .mcf-Teile {[len(v) for (t, c, nm), v in parts.items() if nm.lower().endswith('.mcf')]}"
     return xml, cont
+
+
+SHAPE = {}
 
 
 def as_xml(data):
@@ -126,7 +135,18 @@ def as_xml(data):
             try:
                 return ET.fromstring(b)
             except ET.ParseError as e:
-                errors.append(f"{e} | Anfang {raw[:4].hex()} Länge {len(raw)}")
+                err = e
+            # some files are padded to a fixed size: cut after the root element's closing tag
+            m = re.search(rb"<([A-Za-z_][\w.:-]*)[\s>/]", re.sub(rb"<\?.*?\?>|<!--.*?-->", b"", b[:4096], flags=re.S))
+            end = b.rfind(b"</" + m.group(1) + b">") if m else -1
+            if end > 0:
+                try:
+                    return ET.fromstring(b[:end + len(m.group(1)) + 3])
+                except ET.ParseError as e2:
+                    err = e2
+            tail = b[len(b) - 16:].hex() if len(b) > 16 else ""
+            errors.append(f"{err} | Anfang {raw[:4].hex()} Länge {len(raw)} | Ende-Tag {'ja' if end > 0 else 'nein'} "
+                          f"| letzte 16 Bytes {tail}")
     DIAG.extend(errors[:1] or [f"kein XML | Anfang {cands[0][:4].hex()} Länge {len(cands[0])}"])
     raise ET.ParseError("no parsable .mcf")
 
@@ -392,6 +412,8 @@ def main():
             p = analyse(path, schema)
         except Exception as e:
             failed[type(e).__name__] += 1
+            if path in SHAPE:
+                DIAG.append("Tabellen: " + SHAPE[path])
             continue
         p["label"] = f"P{len(projects) + 1:02d}"
         p["ext"] = os.path.splitext(path)[1].lower()
