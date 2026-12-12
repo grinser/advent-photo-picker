@@ -1,0 +1,4 @@
+# For the tests only (see CONTRIBUTING.md). The picker itself needs requirements.txt.
+-r requirements.txt
+pytest>=8
+pytest-playwright>=0.5
