@@ -79,7 +79,8 @@ function fillMore() {
 }
 function head() {
   calcDoors();
-  document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
+  if (isWall()) document.querySelectorAll(".t .door").forEach(el => { const p = P[+el.parentNode.dataset.i], at = wallWhere(p.f); el.textContent = at ? pageShort(at.m) : "+"; el.classList.remove("pin"); el.parentNode.classList.toggle("fin", !!at); });
+  else document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
   $("h1").textContent = isWall() ? L("Wandkalender ", "Wall calendar ") + WALL_YEAR : L("Adventkalender", "Advent calendar"); $("sProj").value = ACTIVE;
   $("bFin").firstElementChild.textContent = isWall() ? L("Seiten", "Pages") : L("Türchen", "Doors"); $("bNoAdv").hidden = !isWall();
@@ -117,10 +118,11 @@ function head() {
   if (seen.size) { const u = document.createElement("u"); u.textContent = L("(zurücksetzen)", "(reset)"); u.dataset.resetseen = "1"; $("stat").appendChild(u); }
   writeHash();
   $("bNoAdv").className = F.noadv ? "on" : ""; $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
+  if (isWall()) { $("nFin").className = ""; $("bFin").title = L("Die Seiten des Wandkalenders zeigen", "Show the pages of the wall calendar"); }
 }
 function refreshTiles(p) {
   document.querySelectorAll('.t[data-i="' + p.i + '"]').forEach(el => {
-    el.classList.toggle("sel", sel.has(p.f)); el.classList.toggle("fin", fin.has(p.f)); el.classList.toggle("rej", rej.has(p.f));
+    el.classList.toggle("sel", sel.has(p.f)); el.classList.toggle("fin", isWall() ? !!wallWhere(p.f) : fin.has(p.f)); el.classList.toggle("rej", rej.has(p.f));
     const s = el.querySelector(".star"); if (s) s.textContent = "★";
   });
 }

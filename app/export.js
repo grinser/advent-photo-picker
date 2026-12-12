@@ -6,6 +6,12 @@ const WIN = D.sep === "\\";
 function shq(s) { return '"' + (WIN ? s : s.replace(/(["\\$`])/g, "\\$1")) + '"'; }
 function expName(p, prefix) { return prefix + "_" + dt(p).toISOString().slice(0, 10) + "_" + p.f.split("/").pop().replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_") + ".jpg"; }
 function openEx() {
+  const wall = isWall(); $("excmd").hidden = wall; $("exCopy").hidden = wall; $("exdir").parentNode.hidden = wall;
+  if (wall) {  /* Wandkalender: noch kein Export der Seiten, aber die Sicherung als Datei (alle Projekte) */
+    $("exh").textContent = L("Wandkalender ", "Wall calendar ") + WALL_YEAR;
+    $("exwarn").textContent = L("Der Export der Seiten kommt im nächsten Schritt. Hier sicherst du deine Auswahl mit allen Projekten als Datei oder lädst eine Sicherung.", "Exporting the pages comes in the next step. Here you save your selection with all projects as a file, or load a backup."); $("exwarn").hidden = false;
+    $("exAll").hidden = true; $("exgrid").innerHTML = ""; $("ex").hidden = false; return;
+  }
   const list = [...fin].map(f => byName.get(f)).sort((a, b) => (door.get(a.f) || 99) - (door.get(b.f) || 99) || a.t - b.t), cov = cover ? byName.get(cover) : null, dir = D.out + (D.sep || "/") + "calendar-photos";
   $("exh").textContent = "Export: " + list.length + L(" von ", " of ") + MAX + L(" Türchen", " doors") + (list.length === MAX ? " ✓" : "") + L(" · Titelbild ", " · cover ") + (cov ? "✓ (" + (isQuer(cov) ? L("Querformat", "landscape") : L("Hochformat", "portrait")) + ")" : L("fehlt", "missing")) + L(" · Vorauswahl ", " · shortlist ") + sel.size;
   $("exdir").textContent = dir;

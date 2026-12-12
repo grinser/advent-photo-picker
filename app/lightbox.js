@@ -31,11 +31,11 @@ function lbInfo() {
   if (isWall()) {
     const at = wallWhere(p.f), a = advLabel(p);
     $("lFin").textContent = at ? L("Von " + pageName(at.m) + " nehmen", "Remove from " + pageName(at.m)) : L("Auf " + pageName(photoMonth(p)) + " legen", "Put on " + pageName(photoMonth(p)));
-    $("lFin").className = isSel && !at ? "pri" : ""; ld.hidden = true;
+    $("lFin").className = isSel && !at ? "pri" : ""; ld.hidden = true; $("lCrop").parentNode.hidden = true;
     $("lCov").textContent = at && at.m === 0 ? L("Von der Titelseite nehmen", "Remove from the cover page") : L("Auf die Titelseite", "Put on the cover page");
     const lp = $("lPage"); lp.hidden = false; lp.innerHTML = '<option value="">' + L("Andere Seite …", "Other page …") + "</option>" + [...Array(13).keys()].map(m => '<option value="' + m + '">' + esc(pageName(m)) + "</option>").join("");
     if (a) parts.push('<span style="color:var(--ac)">' + L("Im Adventkalender: ", "In the Advent calendar: ") + esc(a.replace("Advent ", "")) + "</span>"), $("lbinfo").innerHTML = parts.join(" · ");
-  } else $("lPage").hidden = true;
+  } else { $("lPage").hidden = true; $("lCrop").parentNode.hidden = false; }
   $("lbimgw").className = isSel ? "sel" : isRej ? "rej" : "";
   bd.hidden = !(isSel || isRej); bd.className = isRej ? "no" : "";
   if (isWall()) { const at = wallWhere(p.f); bd.hidden = !(isSel || isRej); bd.textContent = isRej ? L("✕ Abgelehnt", "✕ Rejected") : at ? "★ " + pageName(at.m) : L("★ Vorauswahl", "★ Shortlist"); bd.className = isRej ? "no" : ""; }
@@ -66,7 +66,7 @@ function lbStrip() {
    Titel 30,5 x 21 cm, 6 x 4 quadratische Türchen (je ca. 4 cm). Hochformat-Raster ist nur gedreht geschätzt. Zuschnitt ist mittig; im Editor lässt er sich verschieben. ---------- */
 const CROPS = {d: {a: 1}, q: {a: 30.5 / 21, nx: 6, ny: 4, x0: .031, sx: .1612, w: .130, y0: .052, sy: .2343, h: .191}, h: {a: 21 / 30.5, nx: 4, ny: 6, x0: .052, sx: .2343, w: .191, y0: .031, sy: .1612, h: .130}};
 let cropMode = CROPS[S.crop] || S.crop === "" ? S.crop : "a";  /* a = square for doors, grid for the cover */
-const effCrop = p => cropMode !== "a" ? cropMode : cover === p.f ? (isQuer(p) ? "q" : "h") : fin.has(p.f) ? "d" : "";
+const effCrop = p => isWall() ? "" : cropMode !== "a" ? cropMode : cover === p.f ? (isQuer(p) ? "q" : "h") : fin.has(p.f) ? "d" : "";
 function drawCrop() {
   const el = $("crop"), c = cur && CROPS[effCrop(cur)], img = $("lbimg");
   if (!c || !cur || !img.clientWidth) { el.hidden = true; return; }
@@ -87,7 +87,7 @@ const cpGet = (p, k) => (S.cp[p.f] || {})[k] || [.5, .5];
 const clamp01 = v => Math.max(0, Math.min(1, v));
 /* nur in Formaten ziehen, die der Export liest: Türchen (d) immer, Titelbild nur im Format des Fotos (q quer, h hoch) */
 const cropKeyOk = (p, k) => k === "d" || k === (isQuer(p) ? "q" : "h");
-$("crop").addEventListener("pointerdown", e => { if (!cur || !cropGeo || !cropKeyOk(cur, effCrop(cur))) return; drag = {x: e.clientX, y: e.clientY, k: effCrop(cur), p0: cpGet(cur, effCrop(cur))}; $("crop").setPointerCapture(e.pointerId); e.preventDefault(); });
+$("crop").addEventListener("pointerdown", e => { if (!cur || isWall() || !cropGeo || !cropKeyOk(cur, effCrop(cur))) return; drag = {x: e.clientX, y: e.clientY, k: effCrop(cur), p0: cpGet(cur, effCrop(cur))}; $("crop").setPointerCapture(e.pointerId); e.preventDefault(); });
 $("crop").addEventListener("pointermove", e => {
   if (!drag || !cur) return; const g = cropGeo, fw = g.W - g.w, fh = g.H - g.h;
   const pos = [fw > 1 ? clamp01(drag.p0[0] + (e.clientX - drag.x) / fw) : .5, fh > 1 ? clamp01(drag.p0[1] + (e.clientY - drag.y) / fh) : .5];
@@ -95,7 +95,7 @@ $("crop").addEventListener("pointermove", e => {
 });
 const endDrag = () => { if (drag) { drag = null; save(); } };
 $("crop").addEventListener("pointerup", endDrag); $("crop").addEventListener("pointercancel", endDrag);
-$("crop").addEventListener("dblclick", () => { if (!cur || !S.cp[cur.f]) return; delete S.cp[cur.f][effCrop(cur)]; if (!Object.keys(S.cp[cur.f]).length) delete S.cp[cur.f]; save(); drawCrop(); });
+$("crop").addEventListener("dblclick", () => { if (!cur || isWall() || !S.cp[cur.f]) return; delete S.cp[cur.f][effCrop(cur)]; if (!Object.keys(S.cp[cur.f]).length) delete S.cp[cur.f]; save(); drawCrop(); });
 function setCrop(m) { cropMode = m; S.crop = m; $("lCrop").value = m; save(); drawCrop(); }
 let lastVis = null;
 function backToVis() { if (cur && lastVis && !vis.includes(cur)) openLb(lastVis); }
