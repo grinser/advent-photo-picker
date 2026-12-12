@@ -39,7 +39,7 @@ Everything runs on your computer, and these safeguards are built in:
   so a bug or a change cannot send anything.
 - Place names come from an offline list inside the `reverse_geocoder` package, so GPS positions are not sent anywhere
   either.
-- The page has a Content Security Policy that lets it load only files from this folder and blocks every connection to
+- The page has a Content Security Policy that lets it load only local files and blocks every connection to
   the internet. Your picks are saved in your browser's local storage.
 - [AGENTS.md](AGENTS.md) tells AI agents never to look at your photos themselves, because whatever an agent looks at
   can go to its model provider. They work only from the scripts' output.
@@ -230,7 +230,7 @@ yours. It needs Python with Pillow, so run it after Setup.
 - Children who look alike are hard for the face model. Expect to merge small groups by hand.
 - The "No faces" filter hides every photo with a face hit, even an uncertain one. People seen from behind or far away
   have no face hit, so they can still show up there.
-- The door grid matches one calendar format (BIPA/CEWE, landscape). Other formats need other numbers in `index.html`.
+- The door grid matches one calendar format (BIPA/CEWE, landscape). Other formats need other numbers in `app/lightbox.js` (`CROPS`).
 
 ## Licenses
 
