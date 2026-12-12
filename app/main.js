@@ -31,6 +31,7 @@ document.addEventListener("click", e => {
     if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); renderPv(); }
     return;
   }
+  if (isWall() && F.fin && e.target.closest("#main") && wallClick(e)) return;
   const t = e.target.closest(".t");
   if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
   const m = e.target.closest("[data-m]"); if (m) { F.month = m.dataset.m; render(); return; }
@@ -58,6 +59,15 @@ $("lCrop").value = cropMode; $("lCrop").onchange = e => { setCrop(e.target.value
 $("lbimg").addEventListener("load", drawCrop); window.addEventListener("resize", drawCrop);
 $("lFin").onclick = () => toggleFin(cur); let dragDoor = null;
 const clearSwap = () => document.querySelectorAll("#main .t.swap, #main .t.dragging").forEach(el => { el.classList.remove("swap", "dragging"); delete el.dataset.swap; });
+$("main").addEventListener("dragstart", e => { if (isWall()) { wallDragStart(e); return; } });
+$("main").addEventListener("dragover", e => { if (isWall()) wallDragOver(e); });
+$("main").addEventListener("drop", e => { if (isWall()) wallDrop(e); });
+$("main").addEventListener("dragend", () => { if (isWall()) wallDragEnd(); });
+$("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, +t.value); t.blur(); } });
+$("sProj").insertAdjacentHTML("beforeend", '<option value="' + WID + '">' + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + "</option>");
+$("sProj").onchange = e => { setProject(e.target.value); e.target.blur(); };
+$("bNoAdv").onclick = () => { F.noadv = !F.noadv; render(); };
+$("lPage").onchange = e => { const v = e.target.value; e.target.blur(); if (cur && v !== "") wallPlace(cur, +v); };
 $("main").addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".t.fin"); if (!t || !F.fin || !door.size) return; dragDoor = P[+t.dataset.i]; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragDoor.f); });
 $("main").addEventListener("dragover", e => {
   if (!dragDoor) return; const t = e.target.closest(".t.fin"), q = t && P[+t.dataset.i];
@@ -80,7 +90,7 @@ $("lSel").onclick = () => toggleSel(cur); $("lRej").onclick = () => toggleRej(cu
 $("lPrev").onclick = () => step(-1); $("lNext").onclick = () => step(1); $("lClose").onclick = closeLb;
 document.body.classList.toggle("festive", !S.plain);
 $("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle("festive", !S.plain); save(); };
-$("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
+$("bEx").onclick = () => { if (isWall()) toast(L("Der Export für den Wandkalender kommt im nächsten Schritt. Deine Seiten sind gespeichert.", "Export for the wall calendar comes in the next step. Your pages are saved."), 5000); else openEx(); }; $("exClose").onclick = () => { $("ex").hidden = true; };
 $("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
 $("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(toV2(state(), V2), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
 $("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) V2 = mergeV2(V2, j0); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };

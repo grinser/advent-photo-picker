@@ -28,9 +28,18 @@ function lbInfo() {
   if (!ld.hidden) { const pn = S.pin[p.f] || 0; ld.title = L("Türchennummer festlegen", "Set the door number"); ld.innerHTML = '<option value="0">' + (pn ? L("Nach Datum einordnen", "Place by date") : L("Nr. " + door.get(p.f) + " (nach Datum)", "No. " + door.get(p.f) + " (by date)")) + "</option>" + Array.from({length: MAX}, (_, k) => '<option value="' + (k + 1) + '"' + (pn === k + 1 ? " selected" : "") + ">" + L("Nr. ", "No. ") + (k + 1) + L(" festlegen", " fixed") + "</option>").join(""); }
   $("lCov").textContent = isCov ? L("Titelbild aufheben", "Remove cover") : L("Als Titelbild", "Use as cover");
   $("lRej").textContent = isRej ? L("Ablehnung aufheben", "Undo reject") : L("✕ Ablehnen", "✕ Reject");
+  if (isWall()) {
+    const at = wallWhere(p.f), a = advLabel(p);
+    $("lFin").textContent = at ? L("Von " + pageName(at.m) + " nehmen", "Remove from " + pageName(at.m)) : L("Auf " + pageName(photoMonth(p)) + " legen", "Put on " + pageName(photoMonth(p)));
+    $("lFin").className = isSel && !at ? "pri" : ""; ld.hidden = true;
+    $("lCov").textContent = at && at.m === 0 ? L("Von der Titelseite nehmen", "Remove from the cover page") : L("Auf die Titelseite", "Put on the cover page");
+    const lp = $("lPage"); lp.hidden = false; lp.innerHTML = '<option value="">' + L("Andere Seite …", "Other page …") + "</option>" + [...Array(13).keys()].map(m => '<option value="' + m + '">' + esc(pageName(m)) + "</option>").join("");
+    if (a) parts.push('<span style="color:var(--ac)">' + L("Im Adventkalender: ", "In the Advent calendar: ") + esc(a.replace("Advent ", "")) + "</span>"), $("lbinfo").innerHTML = parts.join(" · ");
+  } else $("lPage").hidden = true;
   $("lbimgw").className = isSel ? "sel" : isRej ? "rej" : "";
   bd.hidden = !(isSel || isRej); bd.className = isRej ? "no" : "";
-  bd.textContent = isRej ? L("✕ Abgelehnt", "✕ Rejected") : (isFin ? (door.has(p.f) ? L("★ Türchen ", "★ Door ") + door.get(p.f) : L("★ Finale (" + (fin.size - MAX) + " zu viel)", "★ Final round (" + (fin.size - MAX) + " too many)")) : L("★ Vorauswahl", "★ Shortlist")) + (isCov ? L(" · Titelbild", " · cover") : "");
+  if (isWall()) { const at = wallWhere(p.f); bd.hidden = !(isSel || isRej); bd.textContent = isRej ? L("✕ Abgelehnt", "✕ Rejected") : at ? "★ " + pageName(at.m) : L("★ Vorauswahl", "★ Shortlist"); bd.className = isRej ? "no" : ""; }
+  else bd.textContent = isRej ? L("✕ Abgelehnt", "✕ Rejected") : (isFin ? (door.has(p.f) ? L("★ Türchen ", "★ Door ") + door.get(p.f) : L("★ Finale (" + (fin.size - MAX) + " zu viel)", "★ Final round (" + (fin.size - MAX) + " too many)")) : L("★ Vorauswahl", "★ Shortlist")) + (isCov ? L(" · Titelbild", " · cover") : "");
   drawCrop();
   $("lBack").hidden = !(lastVis && !vis.includes(p));
   if (lastVis && !vis.includes(p)) $("lBack").textContent = L("↩ Zurück zur Galerie-Ansicht (Bild ", "↩ Back to the gallery view (photo ") + (vis.indexOf(lastVis) + 1) + ")";

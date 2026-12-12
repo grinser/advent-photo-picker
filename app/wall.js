@@ -1,0 +1,119 @@
+"use strict";
+/* Wandkalender: zweites Projekt neben dem Adventkalender. Sterne, Abgelehnte und Gesehenes teilen beide (Pool in
+   Speicher v2), die Seiten gehören nur dem Wandkalender. Der Adventkalender bleibt dabei unverändert: Türchen und
+   Titelbild ändern sich hier nie, und ein Foto mit Türchen lässt sich hier weder abwählen noch ablehnen. */
+const WALL_YEAR = (months.length ? +months[months.length - 1].slice(0, 4) : new Date().getFullYear()) + 1;
+const WID = "wall-" + WALL_YEAR, WALL_MAX = 4;
+let ACTIVE = V2 && typeof V2.active === "string" ? V2.active : PROJ;
+const isWall = () => ACTIVE === WID;
+const pageName = m => m === 0 ? L("Titelseite", "Cover page") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "long"}) + " " + WALL_YEAR;
+const pageShort = m => m === 0 ? L("Titel", "Cover") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "short"});
+const photoMonth = p => dt(p).getUTCMonth() + 1;
+/* Seiten: 0 = Titel, 1-12 = Monate. n = Fotos im Layout (Vorlage 4, Titel 1); slots hat immer WALL_MAX Plätze, damit ein
+   Foto nicht verloren geht, wenn das Layout kleiner wird (es steht dann unter der Seite als "passt nicht"). */
+function wallNorm(w) {
+  const pages = [];
+  for (let m = 0; m <= 12; m++) {
+    const old = (Array.isArray(w.pages) ? w.pages : []).find(x => x && x.m === m) || {};
+    const n = Number.isInteger(old.n) && old.n >= 1 && old.n <= WALL_MAX ? old.n : (m === 0 ? 1 : 4);
+    const slots = []; for (let k = 0; k < WALL_MAX; k++) { const s = Array.isArray(old.slots) ? old.slots[k] : null; slots.push(s && typeof s.f === "string" ? s : null); }
+    pages.push(Object.assign({}, old, {m, n, slots}));
+  }
+  return Object.assign({}, w, {type: "wall", year: WALL_YEAR, pages});
+}
+/* Projekt aus V2 holen (anlegen, wenn es fehlt). Gibt null zurück, wenn nicht gespeichert werden darf. */
+function wp() {
+  if (LOCKED) return null;
+  if (!V2) save();
+  if (!V2) return null;
+  const pr = V2.projects;
+  if (!pr[WID] || !Array.isArray(pr[WID].pages) || pr[WID].pages.length !== 13) pr[WID] = wallNorm(objOr(pr[WID]));
+  return pr[WID];
+}
+function wallWhere(f) { const w = wp(); if (!w) return null; for (const pg of w.pages) { const k = pg.slots.findIndex(s => s && s.f === f); if (k >= 0) return {m: pg.m, k}; } return null; }
+function setProject(id) {
+  if (id !== PROJ && id !== WID) return;
+  if (id === WID && !wp()) { toast(lockedMsg(), 8000); return; }
+  ACTIVE = id; if (V2) V2.active = id; save();
+  F.fin = false; render(); if (cur) lbInfo(); window.scrollTo(0, 0);
+}
+function wallChanged(p) { save(); if (F.fin && !cur) render(); else { if (p) refreshTiles(p); head(); } if (cur) lbInfo(); }
+/* Foto auf eine Seite legen: erster freier Platz im Layout. Liegt es schon auf einer anderen Seite, wandert es mit. */
+function wallPlace(p, m) {
+  const w = wp(); if (!w) return;
+  const pg = w.pages[m], at = wallWhere(p.f);
+  if (at && at.m === m) { toast(L("Liegt schon auf dieser Seite.", "Already on this page.")); return; }
+  const k = pg.slots.slice(0, pg.n).findIndex(s => !s);
+  if (k < 0) { toast(L(pageName(m) + " ist voll. Nimm zuerst ein Foto herunter oder wähle ein größeres Layout.", pageName(m) + " is full. Remove a photo first or choose a larger layout.")); return; }
+  if (at) w.pages[at.m].slots[at.k] = null;
+  pg.slots[k] = {f: p.f}; sel.add(p.f); rej.delete(p.f);
+  if (at) toast(L("Von " + pageName(at.m) + " nach " + pageName(m) + " verschoben.", "Moved from " + pageName(at.m) + " to " + pageName(m) + "."));
+  else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
+  wallChanged(p);
+}
+function wallRemove(m, k) { const w = wp(); if (!w || !w.pages[m].slots[k]) return; const p = byName.get(w.pages[m].slots[k].f); w.pages[m].slots[k] = null; wallChanged(p); }
+function wallToggle(p, m) { const at = wallWhere(p.f); if (at && (m === undefined || at.m === m)) wallRemove(at.m, at.k); else wallPlace(p, m === undefined ? photoMonth(p) : m); }
+function wallSwap(a, b) { const w = wp(); if (!w) return; const x = w.pages[a.m].slots[a.k]; w.pages[a.m].slots[a.k] = w.pages[b.m].slots[b.k]; w.pages[b.m].slots[b.k] = x; wallChanged(); }
+function wallLayout(m, n) { const w = wp(); if (!w) return; w.pages[m].n = n; const over = w.pages[m].slots.slice(n).filter(Boolean).length; wallChanged(); if (over) toast(L(over + " Foto(s) passen nicht ins Layout und stehen unter der Seite.", over + " photo(s) don't fit the layout and are listed below the page.")); }
+/* Schutz für den Adventkalender: ein Türchen oder das Titelbild bleibt in der Vorauswahl */
+function adventGuard(p) {
+  if (!isWall() || !(fin.has(p.f) || cover === p.f)) return false;
+  toast(L("Dieses Foto ist im Adventkalender (" + (cover === p.f ? "Titelbild" : "Türchen " + (door.get(p.f) || "")) + ") und bleibt deshalb in der Vorauswahl. Ändern kannst du das im Adventkalender.", "This photo is in the Advent calendar (" + (cover === p.f ? "cover" : "door " + (door.get(p.f) || "")) + "), so it stays on the shortlist. Change that in the Advent calendar."), 6000);
+  return true;
+}
+const advLabel = p => cover === p.f ? L("Advent Titel", "Advent cover") : fin.has(p.f) ? "Advent " + (door.get(p.f) || "✓") : "";
+
+/* Empfohlene Reihenfolge, aus der Auswertung früherer Kalender: Hauptpersonen und Gesichter zuerst, Serien (wichtiger
+   Moment) etwas nach vorn, Schärfe nur als Untergrenze. Fotos ohne Gesicht rutschen nach hinten, bleiben aber sichtbar. */
+const SHARP_MIN = 30;
+function rankScore(p) {
+  const top = EP.filter(e => !S.hide.includes(e.id)).slice(0, 3).map(e => e.id), wts = [1, .8, .6];
+  let s = 0; p.pe.forEach(id => { const r = top.indexOf(id); s += r >= 0 ? wts[r] : .15; });
+  if (hasFace(p)) s += .8;
+  if (gsz[p.g] > 1) s += Math.min(gsz[p.g] - 1, 4) * .1;
+  if (p.s < SHARP_MIN) s -= 2;
+  return s;
+}
+
+/* Seiten-Ansicht: 13 Seiten mit Layout, darunter Vorschläge aus der Vorauswahl desselben Monats */
+function slotHtml(pg, k) {
+  const s = pg.slots[k], p = s && byName.get(s.f);
+  if (!s) return '<div class="slot empty" data-slot="' + pg.m + ":" + k + '">+</div>';
+  if (!p) return '<div class="slot gone" data-slot="' + pg.m + ":" + k + '" draggable="true" title="' + esc(s.f) + '">' + L("nicht in diesem Fotostand", "not in this photo set") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
+  const a = advLabel(p);
+  return '<div class="slot" data-slot="' + pg.m + ":" + k + '" draggable="true" title="' + esc(fmt(p)) + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (a ? '<span class="adv">' + esc(a) + "</span>" : "") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
+}
+function renderPages() {
+  const w = wp();
+  if (!w) return "<p class='hint'>" + lockedMsg() + "</p>";
+  const placed = new Set(); w.pages.forEach(pg => pg.slots.forEach(s => s && placed.add(s.f)));
+  const filled = w.pages.filter(pg => pg.slots.slice(0, pg.n).every(Boolean)).length;
+  const pool = [...sel].map(f => byName.get(f)).filter(p => p && !placed.has(p.f)).sort((a, b) => rankScore(b) - rankScore(a) || a.t - b.t);
+  let h = "<h2>" + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + '<span class="n">' + filled + L(" von 13 Seiten voll · ", " of 13 pages full · ") + placed.size + L(" Fotos", " photos") + "</span></h2>";
+  h += '<p class="hint">' + L("Ein Klick auf einen Vorschlag legt ihn auf die Seite. Plätze kannst du per Ziehen tauschen. In der Großansicht legt F das Foto auf die Seite seines Monats, T auf die Titelseite.", "Click a suggestion to put it on the page. Drag places onto each other to swap them. In the large view, F puts the photo on the page of its month, T on the cover page.") + "</p><div class='pages'>";
+  w.pages.forEach(pg => {
+    const used = pg.slots.slice(0, pg.n).filter(Boolean).length;
+    const sug = pool.filter(p => pg.m === 0 || photoMonth(p) === pg.m).slice(0, 6);
+    h += '<section class="pg" data-pg="' + pg.m + '"><div class="pgh"><b>' + esc(pageName(pg.m)) + '</b><span class="n">' + used + "/" + pg.n + '</span><select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' +
+      [1, 2, 3, 4].map(n => '<option value="' + n + '"' + (n === pg.n ? " selected" : "") + ">" + n + (n === 1 ? L(" Foto", " photo") : L(" Fotos", " photos")) + "</option>").join("") + "</select></div>" +
+      '<div class="sheet l' + pg.n + '">' + pg.slots.slice(0, pg.n).map((s, k) => slotHtml(pg, k)).join("") + "</div>";
+    const over = pg.slots.map((s, k) => k >= pg.n && s ? k : -1).filter(k => k >= 0);
+    if (over.length) h += '<div class="over"><span class="hint">' + L("Passt nicht ins Layout:", "Doesn't fit the layout:") + "</span>" + over.map(k => slotHtml(pg, k)).join("") + "</div>";
+    h += '<div class="sug">' + (sug.length ? sug.map(p => '<button class="sg" data-sug="' + p.i + '" data-to="' + pg.m + '" title="' + esc(fmt(p)) + L(" · auf diese Seite legen", " · put on this page") + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (advLabel(p) ? '<span class="adv">' + esc(advLabel(p)) + "</span>" : "") + "</button>").join("")
+      : '<span class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat in der Vorauswahl.", "No free photos from this month on the shortlist.")) + "</span>") + "</div></section>";
+  });
+  return h + "</div>";
+}
+/* Klicks in der Seiten-Ansicht; true, wenn behandelt */
+function wallClick(e) {
+  const q = a => e.target.closest("[" + a + "]");
+  if (q("data-unslot")) { const [m, k] = q("data-unslot").dataset.unslot.split(":").map(Number); wallRemove(m, k); return true; }
+  if (q("data-sug")) { const b = q("data-sug"); wallPlace(P[+b.dataset.sug], +b.dataset.to); return true; }
+  if (q("data-slot")) { const [m, k] = q("data-slot").dataset.slot.split(":").map(Number), s = wp().pages[m].slots[k], p = s && byName.get(s.f); if (p) openLb(p); return true; }
+  return !!q("data-lay");
+}
+let dragSlot = null;
+function wallDragStart(e) { const t = e.target.closest && e.target.closest("[data-slot]"); if (!t || t.classList.contains("empty")) return false; const [m, k] = t.dataset.slot.split(":").map(Number); dragSlot = {m, k}; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.dataset.slot); return true; }
+function wallDragOver(e) { if (!dragSlot) return false; const t = e.target.closest("[data-slot]"); document.querySelectorAll("#main .slot.swap").forEach(el => el.classList.remove("swap")); if (t) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; t.classList.add("swap"); } return true; }
+function wallDrop(e) { if (!dragSlot) return false; const t = e.target.closest("[data-slot]"); const a = dragSlot; dragSlot = null; if (!t) return true; e.preventDefault(); const [m, k] = t.dataset.slot.split(":").map(Number); if (a.m !== m || a.k !== k) wallSwap(a, {m, k}); return true; }
+function wallDragEnd() { dragSlot = null; document.querySelectorAll("#main .slot.swap, #main .slot.dragging").forEach(el => el.classList.remove("swap", "dragging")); }

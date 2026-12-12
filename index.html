@@ -13,7 +13,8 @@
 <p id="noapp" style="padding:1em;font:16px sans-serif">Der Ordner <code>app/</code> neben <code>index.html</code> fehlt. Kopiere ihn mit der Seite mit. / The folder <code>app/</code> next to <code>index.html</code> is missing. Copy it along with the page.</p>
 <header id="hd">
   <div class="row">
-    <h1 data-en="Advent calendar">Adventkalender</h1>
+    <h1 id="h1" data-en="Advent calendar">Adventkalender</h1>
+    <select id="sProj" title="Projekt wählen" data-en-title="Choose the project"><option value="advent" data-en="Advent calendar">Adventkalender</option></select>
     <div class="tabs" id="tabs1">
       <button id="bAll" title="Alle Kandidaten sichten" data-en-title="Review all candidates"><span data-en="Review">Sichten</span> <b id="nAll"></b></button>
       <button id="bOnly" title="Nur die Vorauswahl zeigen" data-en-title="Show the shortlist only"><span data-en="Shortlist">Vorauswahl</span> <b id="nPre"></b></button>
@@ -37,12 +38,13 @@
   <div class="row">
     <button id="bLook" title="Nur Bilder, auf denen alle bewerteten Personen die Augen offen haben und zur Kamera schauen" data-en-title="Only photos where everyone who was rated has open eyes and looks at the camera" data-en="👁 Looking at the camera">👁 Blick zur Kamera</button>
     <button id="bNew" title="Bilder ausblenden, die du schon in der Großansicht angesehen hast" data-en-title="Hide photos you have already opened" data-en="Unseen only">Nur ungesehene</button>
+    <button id="bNoAdv" hidden title="Fotos ausblenden, die schon Türchen oder Titelbild im Adventkalender sind" data-en-title="Hide photos that are already doors or the cover in the Advent calendar" data-en="Not in Advent">Nicht im Advent</button>
     <button id="bNoPe" title="Nur Bilder, auf denen kein Gesicht erkannt wurde. Personen von hinten oder weit weg können trotzdem dabei sein." data-en-title="Only photos where no face was found. People seen from behind or far away can still show up." data-en="No faces">Ohne Gesichter</button>
   </div>
 </div>
 <div class="pop" id="gp" hidden>
   <div class="row"><button id="bOut" data-en="Show sorted-out photos" title="Unscharfe, dunkle, doppelte Bilder und Screenshots" data-en-title="Blurry and dark photos, duplicates and screenshots">Aussortierte anzeigen</button><button id="bRej" data-en="Show rejected">Abgelehnte anzeigen</button></div>
-  <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option></select></label>
+  <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option><option value="r" data-en="Recommended">Empfohlen</option></select></label>
     <button id="bTheme" title="Festliches Design an/aus" data-en-title="Festive theme on/off" data-en="🎄 Theme">🎄 Design</button><button data-pv="1" data-en="Edit people …">Personen bearbeiten …</button><button id="bLang">English</button></div>
 </div>
 <main id="main"></main>
@@ -55,7 +57,7 @@
     <div id="lbinfo"></div>
     <div class="row">
       <button id="lSel" class="pri">☆ In die Vorauswahl</button>
-      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden></select>
+      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden></select><select id="lPage" hidden></select>
       <button id="lCov">Als Titelbild</button>
       <button id="lRej">✕ Ablehnen</button>
       <button id="lPrev">←</button><button id="lNext">→</button>
@@ -114,6 +116,7 @@
 <script src="app/lightbox.js"></script>
 <script src="app/export.js"></script>
 <script src="app/overviews.js"></script>
+<script src="app/wall.js"></script>
 <script src="app/main.js"></script>
 </body>
 </html>
