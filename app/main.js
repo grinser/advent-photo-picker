@@ -1,0 +1,131 @@
+"use strict";
+/* Ereignisse und Start. Wird zuletzt geladen. */
+/* ---------- Ereignisse ---------- */
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.blur) b.blur(); });  /* sonst löst die Leertaste den zuletzt geklickten Knopf noch einmal aus */
+function closePops() { $("fp").hidden = true; $("gp").hidden = true; $("mp").hidden = true; }
+document.addEventListener("click", e => {
+  const pb = e.target.closest("[data-pop]");
+  if (pb) { const el = $(pb.dataset.pop), open = el.hidden; closePops(); if (open) { el.style.top = ($("hd").getBoundingClientRect().bottom + 6) + "px"; el.hidden = false; } return; }
+  const mb = e.target.closest("[data-more]");
+  if (mb) { const open = $("mp").hidden || $("mp").dataset.row !== mb.dataset.more; closePops(); if (open) openMore(mb.dataset.more, mb); return; }
+  if (!e.target.closest(".pop")) { const wasOpen = !$("fp").hidden || !$("gp").hidden || !$("mp").hidden; closePops(); if (wasOpen && e.target.closest("#main")) return; } else if (e.target.closest("[data-pv]") || e.target.closest("#mp .chip")) closePops();
+  const af = e.target.closest("[data-af]");
+  if (af) { const k = af.dataset.af; if (k === "sort") F.sort = "t"; else if (["place", "person", "ori", "src"].includes(k)) F[k] = ""; else F[k] = false; render(); return; }
+  if (e.target.closest("[data-resetseen]")) { seen.clear(); lastSeen = ""; save(); render(); return; }
+  if (e.target.closest("[data-pv]")) { pick.clear(); renderPv(); $("pv").hidden = false; return; }
+  if (e.target.closest("[data-plv]")) { ppick.clear(); renderPlv(); $("plv").hidden = false; return; }
+  if (!$("plv").hidden) {
+    const q = a => e.target.closest("[" + a + "]");
+    if (q("data-pln")) return;
+    if (q("data-plsplit")) { const id = +q("data-plsplit").dataset.plsplit; PN.forEach((n, i) => { if (i !== id && proot(i) === id) delete S.pl.merge[n]; }); plvChanged(); return; }
+    if (q("data-plshow")) { F.place = EPL.find(x => x.id === +q("data-plshow").dataset.plshow).other ? "x" : q("data-plshow").dataset.plshow; closePlv(); return; }
+    if (q("data-plc")) { const id = +q("data-plc").dataset.plc; if (ppick.has(id)) ppick.delete(id); else ppick.add(id); renderPlv(); }
+    return;
+  }
+  if (!$("pv").hidden) {
+    const q = a => e.target.closest("[" + a + "]");
+    if (q("data-pn")) return;
+    if (q("data-split")) { const id = +q("data-split").dataset.split; D.persons.forEach(x => { if (x.id !== id && root(x.id) === id) delete S.merge[x.id]; }); pvChanged(); return; }
+    if (q("data-hide")) { const id = +q("data-hide").dataset.hide; S.hide = S.hide.includes(id) ? S.hide.filter(x => x !== id) : S.hide.concat(id); pvChanged(); return; }
+    if (q("data-show")) { F.person = q("data-show").dataset.show; closePv(); return; }
+    if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); renderPv(); }
+    return;
+  }
+  const t = e.target.closest(".t");
+  if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
+  const m = e.target.closest("[data-m]"); if (m) { F.month = m.dataset.m; render(); return; }
+  const po = e.target.closest("[data-o]"); if (po) { F.place = F.place === po.dataset.o ? "" : po.dataset.o; render(); return; }
+  if (e.target.closest("[data-nope]")) { $("bNoPe").onclick(); return; }
+  const pe = e.target.closest("[data-p]"); if (pe) { F.nope = false; F.person = F.person === pe.dataset.p ? "" : pe.dataset.p; render(); return; }
+  const tb = e.target.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; lbStrip(); return; }
+});
+const setView = v => { F.only = v === "pre"; F.fin = v === "fin"; render(); window.scrollTo(0, 0); };
+$("bAll").onclick = () => setView("all"); $("bOnly").onclick = () => setView(F.only ? "all" : "pre");
+$("bOut").onclick = () => { F.out = !F.out; render(); };
+$("bRej").onclick = () => { F.rej = !F.rej; render(); };
+$("bLook").onclick = () => { F.look = !F.look; render(); };
+$("bNew").onclick = () => { F.unseen = !F.unseen; render(); };
+$("bNoPe").onclick = () => { F.nope = !F.nope; if (F.nope) { F.person = ""; F.look = false; } render(); };
+$("bFin").onclick = () => setView(F.fin ? "all" : "fin");
+$("sOri").onchange = e => { F.ori = e.target.value; render(); };
+$("sSrc").onchange = e => { F.src = e.target.value; render(); };
+if (EXTRA.length) {
+  const nWa = P.filter(p => p.fl.includes("vonmir")).length;
+  $("sSrc").innerHTML = '<option value="">' + L("alle", "all") + "</option>" + ["s:"].concat(EXTRA.map(k => "s:" + k)).map(v => '<option value="' + esc(v) + '">' + esc(srcLabel(v)) + " (" + P.filter(p => srcOf(p) === v.slice(2)).length + ")</option>").join("") + (nWa ? '<option value="wa">' + esc(srcLabel("wa")) + " (" + nWa + ")</option>" : "");
+  $("lSrc").hidden = false;
+}
+$("lCrop").value = cropMode; $("lCrop").onchange = e => { setCrop(e.target.value); e.target.blur(); };
+$("lbimg").addEventListener("load", drawCrop); window.addEventListener("resize", drawCrop);
+$("lFin").onclick = () => toggleFin(cur); let dragDoor = null;
+const clearSwap = () => document.querySelectorAll("#main .t.swap, #main .t.dragging").forEach(el => { el.classList.remove("swap", "dragging"); delete el.dataset.swap; });
+$("main").addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".t.fin"); if (!t || !F.fin || !door.size) return; dragDoor = P[+t.dataset.i]; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragDoor.f); });
+$("main").addEventListener("dragover", e => {
+  if (!dragDoor) return; const t = e.target.closest(".t.fin"), q = t && P[+t.dataset.i];
+  if (!t || q === dragDoor) { document.querySelectorAll("#main .t.swap").forEach(el => { el.classList.remove("swap"); delete el.dataset.swap; }); return; }
+  e.preventDefault(); e.dataTransfer.dropEffect = "move";
+  if (!t.classList.contains("swap")) { document.querySelectorAll("#main .t.swap").forEach(el => { el.classList.remove("swap"); delete el.dataset.swap; }); t.classList.add("swap"); t.dataset.swap = L("Nr. ", "No. ") + door.get(dragDoor.f) + " ⇄ " + door.get(q.f); }
+});
+$("main").addEventListener("drop", e => {
+  const t = e.target.closest(".t.fin"); if (!dragDoor || !t) return; e.preventDefault();
+  const a = dragDoor, b = P[+t.dataset.i]; dragDoor = null; clearSwap(); swapDoors(a, b);
+  [a, b].forEach(p => document.querySelectorAll('#main .t[data-i="' + p.i + '"]').forEach(el => el.classList.add("swapped")));
+});
+$("main").addEventListener("dragend", () => { dragDoor = null; clearSwap(); });
+document.addEventListener("click", e => { if (e.target.id === "unpin") { S.pin = {}; save(); calcDoors(); render(); toast(L("Alle Türchen wieder nach Datum.", "All doors are ordered by date again.")); } });
+$("lDoor").onchange = e => { e.target.blur(); if (cur) pinDoor(cur, +e.target.value); }; $("lCov").onclick = () => toggleCover(cur); $("lBack").onclick = backToVis;
+$("exAll").onclick = () => { sel.forEach(f => fin.add(f)); save(); render(); openEx(); };
+$("sSort").onchange = e => { F.sort = e.target.value; render(); };
+$("sPlace").onchange = e => { F.place = e.target.value; render(); };
+$("lSel").onclick = () => toggleSel(cur); $("lRej").onclick = () => toggleRej(cur);
+$("lPrev").onclick = () => step(-1); $("lNext").onclick = () => step(1); $("lClose").onclick = closeLb;
+document.body.classList.toggle("festive", !S.plain);
+$("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle("festive", !S.plain); save(); };
+$("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
+$("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
+$("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state(), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
+$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!isObj(j)) throw 0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "Escape" && (!$("fp").hidden || !$("gp").hidden)) { closePops(); return; }
+  if (!$("pv").hidden) { if (e.key === "Escape") closePv(); return; }
+  if (!$("plv").hidden) { if (e.key === "Escape") closePlv(); return; }
+  if (!$("mp").hidden) { if (e.key === "Escape") closePops(); return; }
+  if (!$("ex").hidden) { if (e.key === "Escape") $("ex").hidden = true; return; }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "n" || e.key === "N") { nextUnseen(); return; }
+  if (!cur) {
+    const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+    if (mv) { e.preventDefault(); moveGc(mv[0], mv[1]); return; }
+    if (!gc || !vis.includes(gc)) return;
+    if (e.key === "Enter") openLb(gc);
+    else if (e.key === " ") { e.preventDefault(); toggleSel(gc); }
+    else if (e.key === "f" || e.key === "F") toggleFin(gc);
+    else if (e.key === "x" || e.key === "X") toggleRej(gc);
+    else if (e.key === "Escape") { gc = null; markGc(); }
+    return;
+  }
+  if (e.key === "Escape") closeLb();
+  else if (e.key === "ArrowRight") step(1);
+  else if (e.key === "ArrowLeft") step(-1);
+  else if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(cur); }
+  else if (e.key === "x" || e.key === "X") toggleRej(cur);
+  else if (e.key === "f" || e.key === "F") toggleFin(cur);
+  else if (e.key === "t" || e.key === "T") toggleCover(cur);
+  else if (e.key === "b" || e.key === "B") backToVis();
+  else if (e.key === "z" || e.key === "Z") { const o = ["a", "", "d", "q", "h"]; setCrop(o[(o.indexOf(cropMode) + 1) % o.length]); }
+  else if ("1234".includes(e.key)) { tab = ["n", "m", "p", "pe"][+e.key - 1]; lbStrip(); }
+});
+$("exCopy").textContent = L("Befehl kopieren", "Copy command");
+$("bLang").textContent = L("English", "Deutsch");
+$("bLang").onclick = () => { try { localStorage.setItem("advent24-lang", L("en", "de")); } catch (e) {} location.reload(); };
+const openAtStart = readHash();
+if (!D.photos.some(p => p.lk && p.lk[1] > 0)) { $("bLook").hidden = true; F.look = false; }  /* look2.py is optional */
+try { if (anchor || openAtStart) history.scrollRestoration = "manual"; } catch (e) {}
+$("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src;
+applyMerge();
+applyPlaces();
+render();
+if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
+if (anchor) scrollToFile(anchor);
+if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }

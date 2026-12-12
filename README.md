@@ -230,7 +230,7 @@ yours. It needs Python with Pillow, so run it after Setup.
 - Children who look alike are hard for the face model. Expect to merge small groups by hand.
 - The "No faces" filter hides every photo with a face hit, even an uncertain one. People seen from behind or far away
   have no face hit, so they can still show up there.
-- The door grid matches one calendar format (BIPA/CEWE, landscape). Other formats need other numbers in `index.html`.
+- The door grid matches one calendar format (BIPA/CEWE, landscape). Other formats need other numbers in `app/lightbox.js` (`CROPS`).
 
 ## Licenses
 

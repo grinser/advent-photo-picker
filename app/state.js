@@ -1,0 +1,92 @@
+"use strict";
+/* Sprache, Daten, Speicher, Personen zusammenlegen, Türchen-Nummern, Filterzustand */
+/* Sprache: Deutsch oder Englisch, nach Browser; der Knopf im Einstellungs-Menü merkt sich die Wahl */
+const LANG = (() => { try { const l = localStorage.getItem("advent24-lang"); if (l === "de" || l === "en") return l; } catch (e) {} return /^de\b/i.test(navigator.language || "") ? "de" : "en"; })();
+const L = (de, en) => LANG === "de" ? de : en, LOC = L("de-AT", /^en\b/i.test(navigator.language || "") ? navigator.language : "en-GB");
+document.documentElement.lang = LANG;
+if (LANG === "en") { document.querySelectorAll("[data-en]").forEach(el => { el.innerHTML = el.dataset.en; }); document.querySelectorAll("[data-en-title]").forEach(el => { el.title = el.dataset.enTitle; }); document.querySelectorAll("[data-en-aria]").forEach(el => { el.setAttribute("aria-label", el.dataset.enAria); }); document.querySelectorAll("[data-en-placeholder]").forEach(el => { el.placeholder = el.dataset.enPlaceholder; }); }
+const D = window.DATA || {photos: [], places: [], persons: [], src: "", out: ""};
+const P = D.photos; P.forEach((p, i) => p.i = i);
+const BAD = ["unscharf", "dunkel", "screenshot", "duplikat", "serie", "vonmir"];
+const LBL = {unscharf: L("unscharf", "blurry"), dunkel: L("zu dunkel", "too dark"), screenshot: "Screenshot", duplikat: L("Duplikat", "duplicate"), serie: L("ähnlich (Serie)", "similar (burst)"), import: L("kein Kamerabild", "not from a camera"), whatsapp: "WhatsApp", vonmir: L("von dir geschickt", "sent by you")};
+/* Weitere Quellen (EXTRA in process.py): ihre Bilder heißen "@name/…"; "s:" = eigene Fotos, "s:name" = diese Quelle, "wa" = von dir geschickte Bilder */
+const EXTRA = Object.keys(D.extra || {}), srcOf = p => p.f[0] === "@" ? p.f.slice(1).split("/")[0] : "";
+const srcName = k => k ? k[0].toUpperCase() + k.slice(1) : L("ich", "me");
+const srcLabel = v => v === "wa" ? L("von dir per WhatsApp", "sent by you via WhatsApp") : srcName(v.slice(2));
+const KEY = D.key || "advent24-v1", MAX = 24;  /* Demo-Daten bringen einen eigenen Schlüssel mit, damit sie die echte Auswahl nicht überschreiben */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let S = {cp: {}, pin: {}, sel: [], rej: [], fin: [], cover: "", names: {}, merge: {}, hide: [], seen: [], last: "", pl: {merge: {}, names: {}}};
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+if (S.pver !== D.pver) { S.names = {}; S.merge = {}; S.hide = []; S.pver = D.pver; }  /* Personen neu berechnet: alte Namen passen nicht mehr */
+{ const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { S.merge[k] = D.merge0[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
+const byName = new Map(P.map(p => [p.f, p]));
+/* Auswahlen zu Fotos, die in dieser data.js fehlen (anderer Ordner, anderer Zeitraum), werden nicht angezeigt, aber
+   unverändert mitgespeichert. Sonst löscht der nächste Klick nach einem neuen Lauf die Auswahl eines anderen Fotostands. */
+const arr = v => Array.isArray(v) ? v.filter(f => typeof f === "string") : [];
+/* Titelbilder: cover ist das aktuelle, kcover die Titelbilder anderer Fotostände (Liste, auch ältere Einzelwerte). */
+const covers = j => [...new Set(arr([j.cover].concat(Array.isArray(j.kcover) ? j.kcover : [j.kcover])).filter(Boolean))];
+function keepOf(j) {
+  const out = f => !byName.has(f), ks = arr(j.sel).filter(out), kset = new Set(ks);
+  return {sel: ks, rej: arr(j.rej).filter(out), fin: arr(j.fin).filter(f => out(f) && kset.has(f)), covers: covers(j).filter(out), cp: cleanCp(j.cp, out), pin: cleanPin(j.pin, out)};
+}
+const isObj = o => o && typeof o === "object" && !Array.isArray(o);
+/* Werte aus einer Sicherungsdatei nur übernehmen, wenn sie passen: sie landen im Export-Befehl */
+function cleanCp(o, has = f => byName.has(f)) { const r = Object.create(null); if (isObj(o)) Object.keys(o).forEach(f => { if (!has(f) || !isObj(o[f])) return; ["d", "q", "h"].forEach(k => { const v = o[f][k]; if (Array.isArray(v) && v.length === 2 && v.every(x => typeof x === "number" && x >= 0 && x <= 1)) (r[f] = r[f] || {})[k] = v; }); }); return r; }
+function cleanPin(o, has = f => byName.has(f)) { const r = Object.create(null); if (isObj(o)) Object.keys(o).forEach(f => { const n = o[f]; if (has(f) && Number.isInteger(n) && n >= 1 && n <= MAX) r[f] = n; }); return r; }
+let keep = keepOf(S);
+let sel = new Set(arr(S.sel).filter(f => byName.has(f))), rej = new Set(arr(S.rej).filter(f => byName.has(f)));
+const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.covers[0] || "", kcover: cover ? keep.covers : keep.covers.slice(1), names: S.names, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, S.cp, keep.cp), pin: Object.assign({}, S.pin, keep.pin), seen: [...seen], last: lastSeen, kgen: S.kgen});
+let seen = new Set(S.seen || []), lastSeen = S.last || "";
+/* Zwei Stufen: Vorauswahl (sel, beliebig viele) -> Finale (fin, Türchen) + ein Titelbild (cover). Das Finale darf mehr als 24
+   Bilder haben (weiches Limit); nummeriert nach Datum wird erst bei höchstens 24, und der Export braucht genau 24. */
+let fin = new Set(arr(S.fin).filter(f => sel.has(f))), cover = covers(S).find(f => byName.has(f)) || "";
+const isQuer = p => p.w > p.h;
+let toastTimer = 0;
+function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch (e) {} }
+
+/* ---------- Personen: Zusammenlegen ---------- */
+P.forEach(p => { p.pe0 = p.pe.slice(); if (!p.lk) p.lk = [0, 0]; });
+const root = id => { let n = 0; while (S.merge[id] !== undefined && n++ < 99) id = S.merge[id]; return id; };
+let EP = [], pick = new Set();
+function applyMerge() {
+  P.forEach(p => p.pe = [...new Set(p.pe0.map(root))]);
+  const m = new Map(), cnt = {};
+  D.persons.forEach(q => { const r = root(q.id); if (!m.has(r)) m.set(r, {id: r, members: [], c: 0}); m.get(r).members.push(q); });
+  P.forEach(p => p.pe.forEach(x => cnt[x] = (cnt[x] || 0) + 1));
+  EP = [...m.values()]; EP.forEach(e => { e.c = cnt[e.id] || 0; e.members.sort((a, b) => a.id === e.id ? -1 : b.id === e.id ? 1 : b.c - a.c); });
+  EP.sort((a, b) => b.c - a.c);
+  if (F.person !== "" && !m.has(+F.person)) F.person = "";
+}
+const hasFace = p => (p.na !== undefined ? p.na : p.nf) > 0;  /* na zählt auch unsichere Treffer */
+const nDoors = c => c + L(" Türchen", c === 1 ? " door" : " doors");
+const allLook = p => p.lk[1] > 0 && p.lk[0] === p.lk[1];
+
+const dt = p => new Date(p.t * 1000);
+const ym = p => dt(p).toISOString().slice(0, 7);
+const fmt = p => dt(p).toLocaleString(LOC, {timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
+const moName = k => new Date(k + "-01T00:00:00Z").toLocaleString(LOC, {timeZone: "UTC", month: "short", year: "numeric"});
+const isOut = p => p.fl.some(f => BAD.includes(f));
+const url = (dir, p) => dir + "/" + p.f.split("/").map(encodeURIComponent).join("/") + ".jpg";
+const pname = id => S.names[id] || L("Person ", "Person ") + (id + 1);
+const gsz = {}; P.forEach(p => gsz[p.g] = (gsz[p.g] || 0) + 1);
+const months = [...new Set(P.map(ym))].sort();
+
+let door = new Map();
+/* Türchennummern: festgepinnte Bilder (S.pin, Datei -> Nummer) behalten ihre Nummer, die übrigen füllen die freien Nummern
+   nach Datum. Tauschen in der Türchen-Ansicht pinnt beide Bilder auf die Nummer des anderen. */
+function calcDoors() {
+  door = new Map(); if (fin.size > MAX) return;
+  const used = new Set();
+  Object.keys(S.pin).forEach(f => { const n = Math.round(+S.pin[f]); S.pin[f] = n; if (!fin.has(f) || !(n >= 1 && n <= MAX) || used.has(n)) delete S.pin[f]; else { door.set(f, n); used.add(n); } });
+  let n = 1; [...fin].filter(f => !door.has(f)).map(f => byName.get(f)).sort((a, b) => a.t - b.t).forEach(p => { while (used.has(n)) n++; door.set(p.f, n); used.add(n); });
+}
+function pinDoor(p, n) {
+  if (!n) delete S.pin[p.f];
+  else { Object.keys(S.pin).forEach(f => { if (S.pin[f] === n && f !== p.f) delete S.pin[f]; }); S.pin[p.f] = n; }
+  changed(p); render();
+}
+function swapDoors(a, b) { const na = door.get(a.f), nb = door.get(b.f); if (!na || !nb || a === b) return; S.pin[a.f] = nb; S.pin[b.f] = na; changed(a); render(); toast(L("Türchen " + na + " und " + nb + " getauscht.", "Doors " + na + " and " + nb + " swapped.")); }
+const F = {month: "", place: "", person: "", out: false, only: false, rej: false, look: false, unseen: false, nope: false, fin: false, ori: "", src: "", sort: "t"};
+let vis = [], cur = null, tab = "n";

@@ -25,6 +25,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Changed
 
+- The page is split into `index.html` and the files in `app/` (styles and scripts). Nothing changes in how
+  it works, and you still open `index.html`. If you copy the page somewhere else, copy the `app/` folder with it.
+  The Content Security Policy no longer allows inline scripts.
 - The strip next to the large view stays where it is when you click a photo in it, so the photo under the mouse no
   longer changes. It scrolls only when the current photo would leave the view, and only as far as needed.
 - You can give more than 24 photos a door while you decide. The counter then shows how many are too many, the doors

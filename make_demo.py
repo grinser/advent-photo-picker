@@ -203,4 +203,6 @@ sheet = Image.new("RGB", (6 * 366, 4 * 366), (30, 30, 30))
 for k, p in enumerate([q for q in photos if q["fl"] != ["serie"]][::3][:24]):
     th = Image.open(os.path.join(OUT, "thumbs", p["f"] + ".jpg")); sheet.paste(th, ((k % 6) * 366 + (360 - th.width) // 2, (k // 6) * 366 + (360 - th.height) // 2))
 sheet.save(os.path.join(OUT, "_kontaktbogen.jpg"), quality=80)
-shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), os.path.join(OUT, "index.html"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+shutil.copyfile(os.path.join(HERE, "index.html"), os.path.join(OUT, "index.html"))
+shutil.copytree(os.path.join(HERE, "app"), os.path.join(OUT, "app"), dirs_exist_ok=True)
