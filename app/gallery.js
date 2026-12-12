@@ -27,7 +27,7 @@ function tile(p, extra) {
   if (p.ec > 0) b += '<span class="r" title="' + L("Gesichter mit geschlossenen Augen", "Faces with closed eyes") + '">' + L("Augen zu ", "Eyes closed ") + p.ec + "</span>";
   p.fl.forEach(f => { if (BAD.includes(f)) b += '<span class="r">' + LBL[f] + "</span>"; });
   if (rej.has(p.f)) b += '<span class="r">' + L("abgelehnt", "rejected") + '</span>';
-  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + url("thumbs", p) + " 360w, " + url("prev", p) + ' 1600w" sizes="' + tileW + 'px"' : "") + ' alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door" data-door="1" title="' + (fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
+  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + tileSrcset(p) + '" sizes="' + tileW + 'px"' : "") + ' alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door" data-door="1" title="' + (fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
 }
 function render() {
   calcDoors();
@@ -57,7 +57,7 @@ function render() {
   if (F.fin && door.size) document.querySelectorAll("#main .t.fin").forEach(el => { el.draggable = true; el.title += L(" · Auf ein anderes Türchen ziehen, um die Nummern zu tauschen", " · Drag onto another door to swap the numbers"); });
   $("first").hidden = fin.size > 0 || !D.photos.length;
   markGc();
-  fitTiles();
+  showTileStep(); fitTiles();
   head();
 }
 /* Einzeilige Chip-Zeilen: Inhalt ersetzen, ohne die Scroll-Position zu verlieren */
@@ -106,9 +106,10 @@ function head() {
   $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src; $("sSort").value = F.sort;
   const cand = P.filter(p => !isOut(p)).length;
   /* Fußleiste: nur das Wichtigste, der Rest steht im Tooltip */
-  $("stat").textContent = L(vis.length + (vis.length === 1 ? " Bild angezeigt" : " Bilder angezeigt") + (seen.size ? " · " + seen.size + " gesehen " : ""), vis.length + (vis.length === 1 ? " photo shown" : " photos shown") + (seen.size ? " · " + seen.size + " seen " : ""));
-  $("stat").title = L(P.length + " Bilder · " + cand + " Kandidaten · " + (P.length - cand) + " automatisch aussortiert · Stand " + (D.gen || ""), P.length + " photos · " + cand + " candidates · " + (P.length - cand) + " sorted out automatically · data from " + (D.gen || ""));
-  if (seen.size) { const u = document.createElement("u"); u.textContent = L("(zurücksetzen)", "(reset)"); u.dataset.resetseen = "1"; $("stat").appendChild(u); }
+  const sx = L(P.length + " Bilder · " + cand + " Kandidaten · " + (P.length - cand) + " automatisch aussortiert · Stand " + (D.gen || ""), P.length + " photos · " + cand + " candidates · " + (P.length - cand) + " sorted out automatically · data from " + (D.gen || ""));
+  $("stat").innerHTML = '<span class="st">' + esc(L(vis.length + (vis.length === 1 ? " Bild angezeigt" : " Bilder angezeigt") + (seen.size ? " · " + seen.size + " gesehen" : ""), vis.length + (vis.length === 1 ? " photo shown" : " photos shown") + (seen.size ? " · " + seen.size + " seen" : ""))) + '<span class="sx"> · ' + esc(sx) + "</span></span>" +
+    (seen.size ? '<u data-resetseen="1">' + L("(zurücksetzen)", "(reset)") + "</u>" : "");
+  $("stat").title = sx + L(" · Antippen zeigt alles", " · tap to show all");
   writeHash();
   $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
 }
@@ -197,21 +198,33 @@ function nextUnseen() {
 }
 
 /* ---------- Kachelgröße: Regler in der Fußleiste, Tasten + / − / 0 ---------- */
-/* Fünf Stufen; die Spaltenzahl folgt der Fensterbreite. Große Kacheln laden über srcset prev/ statt thumbs/ (360 px), sonst werden sie auf Retina-Bildschirmen weich. */
-const TILE_STEPS = [110, 140, 170, 230, 320], TILE_KEY = "advent24-tile";
-let tileStep = matchMedia("(max-width:800px)").matches ? 0 : 2, tileW = 200;
+/* Fünf Stufen; die Spaltenzahl folgt der Fensterbreite. Große Kacheln laden über srcset prev/ statt thumbs/, sonst werden sie auf Retina-Bildschirmen weich. */
+const TILE_STEPS = [110, 140, 170, 230, 320], TILE_KEY = "advent24-tile", TILE_DEF = matchMedia("(max-width:800px)").matches ? 0 : 2;
+let tileStep = TILE_DEF;
 try { const k = localStorage.getItem(TILE_KEY); if (k !== null && TILE_STEPS[+k]) tileStep = +k; } catch (e) {}
+let tileW = TILE_STEPS[tileStep];
+/* srcset-Breiten nach der kurzen Kante: die Kachel ist quadratisch und schneidet mit object-fit:cover zu, also zählt die kurze Kante */
+function tileSrcset(p) {
+  const r = Math.min(p.w, p.h) / Math.max(p.w, p.h) || 1, lg = Math.max(p.w, p.h) || 1600;
+  return url("thumbs", p) + " " + Math.round(Math.min(360, lg) * r) + "w, " + url("prev", p) + " " + Math.round(Math.min(1600, lg) * r) + "w";
+}
+function tileMax() {  /* ab dieser Stufe ändert sich nichts mehr, weil mindestens zwei Spalten bleiben */
+  const g = document.querySelector("#main .grid"), cap = ((g ? g.clientWidth : $("main").clientWidth) - 6) / 2;
+  const i = TILE_STEPS.findIndex(x => x >= cap); return i < 0 ? TILE_STEPS.length - 1 : i;
+}
 function fitTiles() {  /* sizes an die echte Kachelbreite anpassen, damit der Browser die passende Datei wählt */
   const t = document.querySelector("#main .t"); if (!t) return;
   const w = Math.ceil(t.clientWidth); if (w === tileW && t.querySelector("img").sizes === w + "px") return; tileW = w;
   document.querySelectorAll("#main .t img[srcset]").forEach(i => { i.sizes = w + "px"; });
 }
 function showTileStep() {
-  document.documentElement.style.setProperty("--tile", TILE_STEPS[tileStep] + "px");
-  $("tszR").value = tileStep; $("tszDn").disabled = tileStep === 0; $("tszUp").disabled = tileStep === TILE_STEPS.length - 1;
+  const k = Math.min(tileStep, tileMax()), mx = tileMax();
+  document.documentElement.style.setProperty("--tile", TILE_STEPS[k] + "px");
+  const r = $("tszR"); r.max = mx; r.value = k; r.setAttribute("aria-valuetext", TILE_STEPS[k] + " px");
+  $("tszDn").setAttribute("aria-disabled", k === 0); $("tszUp").setAttribute("aria-disabled", k >= mx);
 }
 function setTileStep(k) {
-  k = Math.max(0, Math.min(TILE_STEPS.length - 1, k)); if (k === tileStep) return;
+  const mx = tileMax(), cur = Math.min(tileStep, mx); k = Math.max(0, Math.min(mx, k)); if (k === cur) return;
   /* Position halten: die markierte Kachel, sonst die oberste sichtbare, bleibt an ihrem Platz */
   const hb = $("hd").getBoundingClientRect().bottom, vis1 = el => el && el.getBoundingClientRect().bottom > hb && el.getBoundingClientRect().top < window.innerHeight;
   let a = gc && document.querySelector('#main .t[data-i="' + gc.i + '"]');
@@ -223,9 +236,9 @@ function setTileStep(k) {
   const g = document.querySelector("#main .grid"), n = g ? getComputedStyle(g).gridTemplateColumns.split(" ").length : 0;
   if (n) toast(L("Kacheln: " + n + " pro Reihe", "Tiles: " + n + " per row"));
 }
-showTileStep();
 $("tszR").oninput = e => setTileStep(+e.target.value);
-$("tszR").onchange = e => e.target.blur();  /* danach bewegen die Pfeiltasten wieder die Markierung */
-$("tszDn").onclick = () => setTileStep(tileStep - 1);
-$("tszUp").onclick = () => setTileStep(tileStep + 1);
-let tileRT = 0; window.addEventListener("resize", () => { clearTimeout(tileRT); tileRT = setTimeout(fitTiles, 150); });
+$("tszR").onpointerup = e => e.target.blur();  /* nach dem Ziehen mit der Maus bewegen die Pfeiltasten wieder die Markierung; per Tastatur bleibt der Fokus */
+$("tszDn").onclick = () => setTileStep(Math.min(tileStep, tileMax()) - 1);
+$("tszUp").onclick = () => setTileStep(Math.min(tileStep, tileMax()) + 1);
+$("stat").onclick = e => { if (!e.target.closest("[data-resetseen]")) $("foot").classList.toggle("full"); };  /* Antippen zeigt alle Zahlen, auch ohne Tooltip am Handy */
+let tileRT = 0; window.addEventListener("resize", () => { clearTimeout(tileRT); tileRT = setTimeout(() => { showTileStep(); fitTiles(); }, 150); });
