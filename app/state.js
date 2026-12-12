@@ -14,10 +14,16 @@ const EXTRA = Object.keys(D.extra || {}), srcOf = p => p.f[0] === "@" ? p.f.slic
 const srcName = k => k ? k[0].toUpperCase() + k.slice(1) : L("ich", "me");
 const srcLabel = v => v === "wa" ? L("von dir per WhatsApp", "sent by you via WhatsApp") : srcName(v.slice(2));
 const KEY = D.key || "advent24-v1", MAX = 24;  /* Demo-Daten bringen einen eigenen Schlüssel mit, damit sie die echte Auswahl nicht überschreiben */
+const KEY2 = D.key ? D.key + "-v2" : "picker-v2";  /* Speicher v2 (app/store.js); KEY wird nur noch gelesen, solange es KEY2 nicht gibt */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 let S = {cp: {}, pin: {}, sel: [], rej: [], fin: [], cover: "", names: {}, merge: {}, hide: [], seen: [], last: "", pl: {merge: {}, names: {}}};
-try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+/* V2: zuletzt gelesener oder geschriebener v2-Stand. LOCKED: unter KEY2 liegt etwas, das diese Version nicht lesen kann
+   (neueres Format, beschädigt); dann zeigt die Seite die alte Auswahl und speichert nichts, damit nichts überschrieben wird. */
+let V2 = null, LOCKED = false;
+{ let raw = null; try { raw = localStorage.getItem(KEY2); } catch (e) {}
+  if (raw !== null) { let j = null; try { j = JSON.parse(raw); } catch (e) {} if (isV2(j)) V2 = j; else LOCKED = true; } }
+try { S = Object.assign(S, V2 ? fromV2(V2) : JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (S.pver !== D.pver) { S.names = {}; S.merge = {}; S.hide = []; S.pver = D.pver; }  /* Personen neu berechnet: alte Namen passen nicht mehr */
 { const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { S.merge[k] = D.merge0[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
 const byName = new Map(P.map(p => [p.f, p]));
@@ -43,8 +49,14 @@ let seen = new Set(S.seen || []), lastSeen = S.last || "";
 let fin = new Set(arr(S.fin).filter(f => sel.has(f))), cover = covers(S).find(f => byName.has(f)) || "";
 const isQuer = p => p.w > p.h;
 let toastTimer = 0;
-function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2800); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch (e) {} }
+function toast(t, ms) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
+const lockedMsg = () => L("Die gespeicherte Auswahl stammt aus einer neueren Version oder ist beschädigt. Diese Seite speichert deshalb nichts. Öffne die neueste Version oder lade eine Sicherungsdatei.", "The saved selection comes from a newer version or is damaged, so this page saves nothing. Open the newest version or load a backup file.");
+let saveWarned = false;
+function save() {
+  if (LOCKED) { if (!saveWarned) { saveWarned = true; toast(lockedMsg(), 8000); } return; }
+  try { V2 = toV2(state(), V2); localStorage.setItem(KEY2, JSON.stringify(V2)); }
+  catch (e) { if (!saveWarned) { saveWarned = true; toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000); } }
+}
 
 /* ---------- Personen: Zusammenlegen ---------- */
 P.forEach(p => { p.pe0 = p.pe.slice(); if (!p.lk) p.lk = [0, 0]; });

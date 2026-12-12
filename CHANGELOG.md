@@ -29,7 +29,14 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 ### Changed
 
 - The status line at the bottom stays visible and shows only how many photos are shown and seen. The other numbers
-  appear when you point at it.
+  appear when you point at it, or tap it.
+- Picks are saved in a new format. Stars, rejects, seen photos, people and places form one pool for every project; the
+  doors, the cover, door numbers and crops belong to the Advent calendar project. This prepares a wall calendar next to
+  the Advent calendar. The first save copies your picks over and leaves the old entry untouched as a backup, so an
+  older version of the page still opens with your picks from before the update. "Save selection as file" writes the
+  new format with every project. "Load selection" reads old and new files; a new file replaces only the projects it
+  contains. After the update, use only the new page: picks made later in an older copy stay in the old entry. If the
+  saved selection comes from a newer version or is damaged, the page says so and saves nothing instead of overwriting it.
 - The page is split into `index.html` and the files in `app/` (styles and scripts). Nothing changes in how
   it works, and you still open `index.html`. If you copy the page somewhere else, copy the `app/` folder with it.
   The Content Security Policy no longer allows inline scripts.
