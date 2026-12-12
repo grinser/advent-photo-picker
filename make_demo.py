@@ -205,4 +205,5 @@ for k, p in enumerate([q for q in photos if q["fl"] != ["serie"]][::3][:24]):
 sheet.save(os.path.join(OUT, "_kontaktbogen.jpg"), quality=80)
 HERE = os.path.dirname(os.path.abspath(__file__))
 shutil.copyfile(os.path.join(HERE, "index.html"), os.path.join(OUT, "index.html"))
+shutil.rmtree(os.path.join(OUT, "app"), ignore_errors=True)
 shutil.copytree(os.path.join(HERE, "app"), os.path.join(OUT, "app"), dirs_exist_ok=True)
