@@ -27,7 +27,7 @@ function tile(p, extra) {
   if (p.ec > 0) b += '<span class="r" title="' + L("Gesichter mit geschlossenen Augen", "Faces with closed eyes") + '">' + L("Augen zu ", "Eyes closed ") + p.ec + "</span>";
   p.fl.forEach(f => { if (BAD.includes(f)) b += '<span class="r">' + LBL[f] + "</span>"; });
   if (rej.has(p.f)) b += '<span class="r">' + L("abgelehnt", "rejected") + '</span>';
-  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door" data-door="1" title="' + (fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
+  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + url("thumbs", p) + " 360w, " + url("prev", p) + ' 1600w" sizes="' + tileW + 'px"' : "") + ' alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door" data-door="1" title="' + (fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
 }
 function render() {
   calcDoors();
@@ -57,6 +57,7 @@ function render() {
   if (F.fin && door.size) document.querySelectorAll("#main .t.fin").forEach(el => { el.draggable = true; el.title += L(" · Auf ein anderes Türchen ziehen, um die Nummern zu tauschen", " · Drag onto another door to swap the numbers"); });
   $("first").hidden = fin.size > 0 || !D.photos.length;
   markGc();
+  fitTiles();
   head();
 }
 /* Einzeilige Chip-Zeilen: Inhalt ersetzen, ohne die Scroll-Position zu verlieren */
@@ -104,7 +105,9 @@ function head() {
   $("bFilter").textContent = "Filter" + (nf ? " (" + nf + ")" : "") + " ▾"; $("bFilter").className = nf ? "on" : "";
   $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src; $("sSort").value = F.sort;
   const cand = P.filter(p => !isOut(p)).length;
-  $("stat").textContent = L(vis.length + " angezeigt · " + P.length + " Bilder · " + cand + " Kandidaten · " + (P.length - cand) + " automatisch aussortiert · Stand " + (D.gen || "") + " · " + seen.size + " gesehen ", vis.length + " shown · " + P.length + " photos · " + cand + " candidates · " + (P.length - cand) + " sorted out automatically · data from " + (D.gen || "") + " · " + seen.size + " seen ");
+  /* Fußleiste: nur das Wichtigste, der Rest steht im Tooltip */
+  $("stat").textContent = L(vis.length + (vis.length === 1 ? " Bild angezeigt" : " Bilder angezeigt") + (seen.size ? " · " + seen.size + " gesehen " : ""), vis.length + (vis.length === 1 ? " photo shown" : " photos shown") + (seen.size ? " · " + seen.size + " seen " : ""));
+  $("stat").title = L(P.length + " Bilder · " + cand + " Kandidaten · " + (P.length - cand) + " automatisch aussortiert · Stand " + (D.gen || ""), P.length + " photos · " + cand + " candidates · " + (P.length - cand) + " sorted out automatically · data from " + (D.gen || ""));
   if (seen.size) { const u = document.createElement("u"); u.textContent = L("(zurücksetzen)", "(reset)"); u.dataset.resetseen = "1"; $("stat").appendChild(u); }
   writeHash();
   $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
@@ -192,3 +195,37 @@ function nextUnseen() {
   const p = vis.slice(start).find(q => !seen.has(q.f)) || vis.slice(0, start).find(q => !seen.has(q.f));
   if (p) openLb(p); else toast(L("In dieser Ansicht hast du alle Bilder schon gesehen.", "You have seen every photo in this view."));
 }
+
+/* ---------- Kachelgröße: Regler in der Fußleiste, Tasten + / − / 0 ---------- */
+/* Fünf Stufen; die Spaltenzahl folgt der Fensterbreite. Große Kacheln laden über srcset prev/ statt thumbs/ (360 px), sonst werden sie auf Retina-Bildschirmen weich. */
+const TILE_STEPS = [110, 140, 170, 230, 320], TILE_KEY = "advent24-tile";
+let tileStep = matchMedia("(max-width:800px)").matches ? 0 : 2, tileW = 200;
+try { const k = localStorage.getItem(TILE_KEY); if (k !== null && TILE_STEPS[+k]) tileStep = +k; } catch (e) {}
+function fitTiles() {  /* sizes an die echte Kachelbreite anpassen, damit der Browser die passende Datei wählt */
+  const t = document.querySelector("#main .t"); if (!t) return;
+  const w = Math.ceil(t.clientWidth); if (w === tileW && t.querySelector("img").sizes === w + "px") return; tileW = w;
+  document.querySelectorAll("#main .t img[srcset]").forEach(i => { i.sizes = w + "px"; });
+}
+function showTileStep() {
+  document.documentElement.style.setProperty("--tile", TILE_STEPS[tileStep] + "px");
+  $("tszR").value = tileStep; $("tszDn").disabled = tileStep === 0; $("tszUp").disabled = tileStep === TILE_STEPS.length - 1;
+}
+function setTileStep(k) {
+  k = Math.max(0, Math.min(TILE_STEPS.length - 1, k)); if (k === tileStep) return;
+  /* Position halten: die markierte Kachel, sonst die oberste sichtbare, bleibt an ihrem Platz */
+  const hb = $("hd").getBoundingClientRect().bottom, vis1 = el => el && el.getBoundingClientRect().bottom > hb && el.getBoundingClientRect().top < window.innerHeight;
+  let a = gc && document.querySelector('#main .t[data-i="' + gc.i + '"]');
+  if (!vis1(a)) { const f = window.scrollY > 10 && topTile(), p = f && byName.get(f); a = p && document.querySelector('#main .t[data-i="' + p.i + '"]'); }
+  const y0 = a ? a.getBoundingClientRect().top : 0;
+  tileStep = k; showTileStep(); fitTiles();
+  if (a) window.scrollBy(0, a.getBoundingClientRect().top - y0);
+  try { localStorage.setItem(TILE_KEY, String(k)); } catch (e) {}
+  const g = document.querySelector("#main .grid"), n = g ? getComputedStyle(g).gridTemplateColumns.split(" ").length : 0;
+  if (n) toast(L("Kacheln: " + n + " pro Reihe", "Tiles: " + n + " per row"));
+}
+showTileStep();
+$("tszR").oninput = e => setTileStep(+e.target.value);
+$("tszR").onchange = e => e.target.blur();  /* danach bewegen die Pfeiltasten wieder die Markierung */
+$("tszDn").onclick = () => setTileStep(tileStep - 1);
+$("tszUp").onclick = () => setTileStep(tileStep + 1);
+let tileRT = 0; window.addEventListener("resize", () => { clearTimeout(tileRT); tileRT = setTimeout(fitTiles, 150); });

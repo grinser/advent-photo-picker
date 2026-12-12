@@ -22,9 +22,14 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   swap their places, and a preview shows which numbers change. In the large view you can fix a door to a number.
   All other doors keep filling the free numbers by date, "Order by date again" undoes it, and the export uses these
   numbers.
+- You can set the tile size in the gallery: a slider in the bar at the bottom, or the keys + and − (0 goes back to
+  the default). There are five steps, the number of columns follows the window width, and the photo you were looking
+  at stays in place. Large tiles load the sharper preview instead of the small thumbnail.
 
 ### Changed
 
+- The status line at the bottom stays visible and shows only how many photos are shown and seen. The other numbers
+  appear when you point at it.
 - The page is split into `index.html` and the files in `app/` (styles and scripts). Nothing changes in how
   it works, and you still open `index.html`. If you copy the page somewhere else, copy the `app/` folder with it.
   The Content Security Policy no longer allows inline scripts.
