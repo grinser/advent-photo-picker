@@ -31,7 +31,9 @@ def demo(demo_build, tmp_path):
 
 
 @pytest.fixture(scope="session")
-def browser_type_launch_args(browser_type_launch_args):
+def browser_type_launch_args(browser_type_launch_args, browser_name):
     """PLAYWRIGHT_CHROMIUM_PATH points at a Chromium that is already installed, for machines without the download."""
     path = os.environ.get("PLAYWRIGHT_CHROMIUM_PATH")
-    return {**browser_type_launch_args, "executable_path": path} if path else browser_type_launch_args
+    if path and browser_name == "chromium":
+        return {**browser_type_launch_args, "executable_path": path}
+    return browser_type_launch_args

@@ -1,14 +1,17 @@
 """process.py -> build.py on made-up photos, then the page with the data.js that came out of it.
 Needs the face models (python download_models.py); without them these tests are skipped."""
-import json, os, pathlib, subprocess, sys
+import json, os, subprocess, sys
 import pytest
 from tests.conftest import ROOT, copy_code
 from tests.pipeline.photos import make_photo
+from tests.e2e.conftest import Picker
 
 MODELS = os.path.join(ROOT, "models")
+HAVE = all(os.path.exists(os.path.join(MODELS, m)) for m in ("yunet.onnx", "sface.onnx"))
+if not HAVE and os.environ.get("REQUIRE_MODELS"):
+    raise RuntimeError("REQUIRE_MODELS is set, but models/yunet.onnx or models/sface.onnx is missing")
 pytestmark = [pytest.mark.pipeline, pytest.mark.skipif(
-    not all(os.path.exists(os.path.join(MODELS, m)) for m in ("yunet.onnx", "sface.onnx")),
-    reason="face models missing: run  python download_models.py  (about 330 MB, once)")]
+    not HAVE, reason="face models missing: run  python download_models.py  (about 330 MB, once)")]
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +31,9 @@ def built(tmp_path_factory):
     # the partner's WhatsApp copy of one of my photos: no EXIF, resized to a WhatsApp size
     from PIL import Image
     Image.open(photos / "IMG_0002.jpg").resize((1600, 1200)).save(partner / "IMG-20260310-WA0001.jpg", quality=70)
-    env = dict(os.environ, PHOTOS=str(photos), START="2026-01-01", EXTRA=f"partner={partner}")
+    # Only what the scripts need: tuning variables from the shell (BLUR_SH, WA_T, FACE_T, ...) would change results
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "TMPDIR", "SYSTEMROOT", "LANG") if k in os.environ}
+    env.update(PHOTOS=str(photos), START="2026-01-01", EXTRA=f"partner={partner}")
     for script in ("process.py", "build.py"):
         r = subprocess.run([sys.executable, script], cwd=code, env=env, capture_output=True, text=True,
                            stdin=subprocess.DEVNULL, timeout=600)
@@ -63,9 +68,7 @@ def test_previews_are_written_next_to_the_code_only(built):
 
 def test_page_shows_the_pipeline_output(built, page):
     code, data = built
-    problems = []
-    page.on("pageerror", lambda e: problems.append(str(e)))
-    page.goto(pathlib.Path(code, "index.html").as_uri())
-    page.wait_for_selector("#main .t")
+    picker = Picker(page, code)          # same guard as the page tests: errors, CSP reports, requests
+    picker.open()
     assert page.evaluate("() => P.length") == len(data["photos"])
-    assert not problems
+    assert not picker.problems, picker.problems

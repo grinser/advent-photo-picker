@@ -1,4 +1,4 @@
-# Runs the tests (see CONTRIBUTING.md) on every pull request and on main.
+# Runs the tests (see CONTRIBUTING.md) on every pull request and on main, on Linux and on a Mac, with ./test.sh.
 name: Tests
 on:
   pull_request:
@@ -12,8 +12,14 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      REQUIRE_MODELS: "1"   # the pipeline tests must run here, not be skipped
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,20 +27,24 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements*.txt
-      - name: Install
-        run: |
-          python -m pip install -r requirements-dev.txt
-          python -m playwright install --with-deps chromium
       # The two small face models (39 MB) let the pipeline tests run; the large ArcFace model is not needed.
-      - name: Face models
+      - name: Face models from the cache
         uses: actions/cache@v4
         with:
           path: models
-          key: models-yunet-2023mar-sface-2021dec
-      - name: Download face models if not cached
+          key: models-yunet-2023mar-sface-2021dec-v1
+      - name: Face models, if not cached
         run: |
           mkdir -p models
-          [ -f models/yunet.onnx ] || curl -fsSL -o models/yunet.onnx https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx
-          [ -f models/sface.onnx ] || curl -fsSL -o models/sface.onnx https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx
+          get() { # url file size
+            [ -f "models/$2" ] && [ "$(wc -c < "models/$2" | tr -d ' ')" = "$3" ] && return 0
+            curl -fsSL --retry 3 -o "models/$2" "$1"
+            [ "$(wc -c < "models/$2" | tr -d ' ')" = "$3" ] || { echo "wrong size: $2"; rm -f "models/$2"; exit 1; }
+          }
+          get https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx yunet.onnx 232589
+          get https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx sface.onnx 38696353
+      - name: Browser libraries (Linux)
+        if: runner.os == 'Linux'
+        run: python -m pip install -q "playwright>=1.49,<2" && python -m playwright install-deps chromium
       - name: Tests
-        run: python -m pytest
+        run: ./test.sh

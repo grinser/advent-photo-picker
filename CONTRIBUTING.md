@@ -1,7 +1,7 @@
 # Contributing
 
-Changes come as pull requests against `main`. Every pull request runs the tests on GitHub (`.github/workflows/test.yml`);
-run them on your computer first.
+Changes come as pull requests against `main`. Every pull request runs the tests on GitHub, on Linux and on a Mac
+(`.github/workflows/test.yml`); run them on your computer first.
 
 ## Tests
 
@@ -19,7 +19,7 @@ Playwright (about 150 MB, once). Without the script: `python3 -m pip install -r 
 | Folder            | What it checks                                                                                      |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `tests/e2e/`      | The page with the demo data, in Chromium via [Playwright](https://playwright.dev/python/): views, shortlist, doors, cover, large view, keyboard, export dialog, saved picks, loading a selection, both languages. Any page error, console error, Content Security Policy report or network request fails the test. |
-| `tests/pipeline/` | `export.py` on generated images, and `process.py` → `build.py` on generated images (flags, a second source, a WhatsApp copy). The pipeline tests need the face models (`python download_models.py`) and are skipped without them. |
+| `tests/pipeline/` | `export.py` on generated images (and the command from the export dialog, run as it is), and `process.py` → `build.py` on generated images (flags, a second source, a WhatsApp copy). The pipeline tests need the face models (`python download_models.py`) and are skipped without them. |
 | `tests/unit/`     | `common.py`: paths, `EXTRA`, the photo folder guard, the network block.                              |
 
 ### Rules for tests
@@ -30,4 +30,5 @@ Playwright (about 150 MB, once). Without the script: `python3 -m pip install -r 
   `tests/conftest.py`), so a `data.js` from a real run next to `index.html` is never read or overwritten.
 - **The page opens as `file://`**, as it does for the people who use it, so the real Content Security Policy applies.
 - A bug fix comes with a test that fails without the fix.
+- `REQUIRE_MODELS=1` turns the skipped pipeline tests into an error, as in CI.
 - `PLAYWRIGHT_CHROMIUM_PATH` points the tests at a Chromium that is already installed, if the download is not possible.

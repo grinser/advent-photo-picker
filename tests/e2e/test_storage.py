@@ -17,17 +17,18 @@ def test_picks_survive_another_photo_set(picker):
     picker.page.reload()
     picker.page.wait_for_selector("#main .t")
     assert picker.page.locator("#toast").is_visible()  # tells the person that picks are missing here
-    picker.page.keyboard.press("ArrowRight")
-    picker.page.keyboard.press(" ")                     # one change, which saves
+    new = picker.page.evaluate("sel => [...document.querySelectorAll('#main .t')].map(t => P[+t.dataset.i].f)"
+                               ".find(f => !sel.includes(f))", before["sel"])
+    i = picker.page.evaluate("f => P.findIndex(p => p.f === f)", new)
+    picker.page.locator(f"#main .t[data-i='{i}'] [data-star]").click()   # one change, which saves
 
     open(data_js, "w", encoding="utf-8").write(full)
     picker.page.reload()
     picker.page.wait_for_selector("#main .t")
     after = picker.state()
-    starred_meanwhile = set(after["sel"]) - set(before["sel"]) | set(before["sel"]) - set(after["sel"])
-    assert len(starred_meanwhile) <= 1
+    assert sorted(after["sel"]) == sorted(before["sel"] + [new])
     for k in ("fin", "rej"):
-        assert set(before[k]) <= set(after[k]), k
+        assert sorted(after[k]) == sorted(before[k]), k
     assert before["pin"].items() <= after["pin"].items()
     assert before["cover"] in [after["cover"]] + after.get("kcover", [])
 
@@ -59,12 +60,11 @@ def test_broken_selection_file_is_refused(picker, tmp_path):
     before = picker.saved()
     f = tmp_path / "broken.json"
     f.write_text("{not json")
-    messages = []
-    picker.page.on("dialog", lambda d: (messages.append(d.message), d.dismiss()))
     picker.page.click("#bEx")
-    picker.page.set_input_files("#exLoad", str(f))
-    picker.page.wait_for_timeout(300)
-    assert messages and re.search("nicht lesbar|Can't read", messages[0])
+    with picker.page.expect_event("dialog") as d:
+        picker.page.set_input_files("#exLoad", str(f))
+    assert re.search("nicht lesbar|Can't read", d.value.message)
+    d.value.dismiss()
     assert picker.saved() == before
 
 

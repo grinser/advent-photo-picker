@@ -57,9 +57,25 @@ def test_export_replaces_an_earlier_export(setup):
 ])
 def test_export_errors_change_nothing(setup, args, message):
     code, _, env = setup
+    assert run(code, env, "01_earlier.jpg=b.jpg").returncode == 0
+    out = os.path.join(code, "calendar-photos")
+    before = {f: open(os.path.join(out, f), "rb").read() for f in os.listdir(out)}
     r = run(code, env, *args)
     assert r.returncode != 0 and message in r.stderr
-    assert os.listdir(os.path.join(code, "calendar-photos")) == []
+    assert {f: open(os.path.join(out, f), "rb").read() for f in os.listdir(out)} == before
+
+
+def test_export_turns_photos_upright(setup):
+    """A phone photo stored sideways with an EXIF orientation comes out upright."""
+    code, photos, env = setup
+    from PIL import Image
+    with Image.open(photos / "2026" / "a.jpg") as im:          # 1600 x 1200
+        exif = im.getexif()
+        exif[0x0112] = 6                                       # rotate 90° when shown
+        im.save(photos / "sideways.jpg", exif=exif)
+    assert run(code, env, "01_x.jpg=sideways.jpg").returncode == 0
+    with Image.open(os.path.join(code, "calendar-photos", "01_x.jpg")) as out:
+        assert out.size == (1200, 1600)
 
 
 def test_export_refuses_to_write_into_the_photo_folder(tmp_path):

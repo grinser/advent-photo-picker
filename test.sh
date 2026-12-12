@@ -9,7 +9,12 @@ V=.venv-test
 if [ ! -f "$V/.installed" ] || [ requirements.txt -nt "$V/.installed" ] || [ requirements-dev.txt -nt "$V/.installed" ]; then
   "$V/bin/python" -m pip install -q --upgrade pip
   "$V/bin/python" -m pip install -q -r requirements-dev.txt
-  [ -n "$PLAYWRIGHT_CHROMIUM_PATH" ] || "$V/bin/python" -m playwright install chromium
+  rm -f "$V/.browser"
   touch "$V/.installed"
+fi
+# PLAYWRIGHT_CHROMIUM_PATH: use a Chromium that is already installed instead of downloading one
+if [ -z "$PLAYWRIGHT_CHROMIUM_PATH" ] && [ ! -f "$V/.browser" ]; then
+  "$V/bin/python" -m playwright install chromium
+  touch "$V/.browser"
 fi
 exec "$V/bin/python" -m pytest "$@"
