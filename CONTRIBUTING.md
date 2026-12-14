@@ -12,7 +12,8 @@ Changes come as pull requests against `main`. Every pull request runs the tests 
 ./test.sh --headed        # watch the browser click through the page
 ```
 
-The first run makes its own environment in `.venv-test`, installs `requirements-dev.txt` and downloads Chromium for
+The tests need Python 3.11 to 3.14 (onnxruntime has no wheels for newer ones yet); `test.sh` picks the newest of
+these it finds. The first run makes its own environment in `.venv-test`, installs `requirements-dev.txt` and downloads Chromium for
 Playwright (about 150 MB, once). Without the script: `python3 -m pip install -r requirements-dev.txt`,
 `python3 -m playwright install chromium`, then `python3 -m pytest`.
 
