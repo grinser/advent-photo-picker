@@ -13,3 +13,6 @@ __pycache__/
 .venv/
 .venv-look/
 .DS_Store
+.venv-test/
+.pytest_cache/
+test-results/
