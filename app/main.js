@@ -130,6 +130,6 @@ applyMerge();
 applyPlaces();
 render();
 if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
-if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000); }
+if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000, "bad"); }
 if (anchor) scrollToFile(anchor);
 if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }
