@@ -48,8 +48,15 @@
     <button id="bTheme" title="Festliches Design an/aus" data-en-title="Festive theme on/off" data-en="🎄 Theme">🎄 Design</button><button data-pv="1" data-en="Edit people …">Personen bearbeiten …</button><button id="bLang">English</button></div>
 </div>
 <main id="main"></main>
-<footer class="hint" id="stat"></footer>
-<div class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; open · &lt;kbd&gt;Space&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> öffnen · <kbd>Leertaste</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>Esc</kbd> Markierung aus</div>
+<footer id="foot">
+  <span class="hint" id="stat"></span>
+  <span id="tsz" title="Kachelgröße (Tasten + und −)" data-en-title="Tile size (keys + and −)">
+    <button id="tszDn" class="tszb" aria-label="Kleinere Kacheln" data-en-aria="Smaller tiles"><i class="sq s"></i></button>
+    <input type="range" id="tszR" min="0" max="4" step="1" aria-label="Kachelgröße" data-en-aria="Tile size">
+    <button id="tszUp" class="tszb" aria-label="Größere Kacheln" data-en-aria="Larger tiles"><i class="sq l"></i></button>
+  </span>
+</footer>
+<div class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; open · &lt;kbd&gt;Space&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;+&lt;/kbd&gt;&lt;kbd&gt;−&lt;/kbd&gt; tile size · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> öffnen · <kbd>Leertaste</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>+</kbd><kbd>−</kbd> Kachelgröße · <kbd>Esc</kbd> Markierung aus</div>
 
 <div id="lb" hidden>
   <div id="lbmain">

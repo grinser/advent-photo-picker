@@ -1,0 +1,111 @@
+"""Wall calendar (app/wall.js): project switch, pages, placing, and that the Advent calendar never changes from it."""
+import json, pathlib
+from tests.e2e.conftest import DEMO_KEY2
+
+WID = "wall-2027"  # demo photos end in 2026
+
+
+def advent(picker):
+    v = picker.raw()
+    return json.dumps(v["projects"]["advent"], sort_keys=True) if v else None
+
+
+def to_wall(picker):
+    picker.open()
+    picker.page.evaluate("() => save()")  # make sure storage v2 exists, so the Advent part can be compared
+    before = advent(picker)
+    picker.page.select_option("#sProj", WID)
+    return before
+
+
+def pages(picker):
+    return picker.raw()["projects"][WID]["pages"]
+
+
+def test_switch_shows_13_pages_and_survives_reload(picker):
+    to_wall(picker)
+    assert "Wandkalender 2027" in picker.text("#h1")
+    picker.page.click("#bFin")
+    assert picker.page.locator(".pg").count() == 13
+    picker.page.reload()
+    assert picker.raw()["active"] == WID and "Wandkalender" in picker.text("#h1")
+
+
+def test_suggestion_drag_and_layout_keep_every_photo(picker):
+    before = to_wall(picker)
+    picker.page.click("#bFin")
+    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
+    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
+    jan = [s["f"] for s in pages(picker)[1]["slots"] if s]
+    assert len(jan) == 2
+    picker.page.drag_and_drop('[data-slot="1:0"]', '[data-slot="0:0"]')
+    assert pages(picker)[0]["slots"][0]["f"] == jan[0]
+    picker.page.select_option('.pg[data-pg="1"] select', "1")
+    assert pages(picker)[1]["slots"][0] and picker.page.locator('.pg[data-pg="1"] .over .slot').count() == 0
+    picker.page.select_option('.pg[data-pg="3"] select', "4")
+    assert advent(picker) == before
+
+
+def test_layout_shrink_moves_photos_forward_before_listing_them(picker):
+    to_wall(picker)
+    picker.page.evaluate("""() => { const w = wp(); const f = [...sel][0]; w.pages[2].slots = [null, {f}, null, null]; save(); }""")
+    picker.page.click("#bFin")
+    picker.page.select_option('.pg[data-pg="2"] select', "1")
+    s = pages(picker)[2]["slots"]
+    assert s[0] and not any(s[1:])
+
+
+def test_advent_doors_crops_and_cover_never_change_from_the_wall(picker):
+    before = to_wall(picker)
+    door = picker.page.evaluate("() => [...fin][0]")
+    i = picker.page.evaluate("f => byName.get(f).i", door)
+    picker.page.click("#bAll")
+    tile = picker.page.locator(f"#main .t[data-i='{i}']")
+    tile.locator("[data-star]").click()                       # unstar: refused
+    assert "Adventkalender" in picker.text("#toast")
+    tile.click()                                              # large view
+    assert picker.page.locator("#crop").is_hidden() and picker.page.locator("#lCrop").is_hidden()
+    for k in ["x", " ", "z", "t", "f", "t"]:                  # reject, star, crop mode, cover page twice, own month
+        picker.page.keyboard.press(k)
+    picker.page.dispatch_event("#crop", "dblclick")
+    picker.page.keyboard.press("Escape")
+    assert advent(picker) == before
+    assert door in picker.state()["sel"] and door in picker.state()["fin"]
+
+
+def test_placed_photo_shows_its_page_and_needs_removing_first(picker):
+    to_wall(picker)
+    picker.page.click("#bAll")
+    t = picker.page.locator("#main .t:not(.fin)").nth(2)
+    i = t.get_attribute("data-i")
+    t.locator("[data-door]").click()
+    m = picker.page.evaluate("i => wallWhere(P[i].f).m", int(i))
+    assert picker.page.locator(f"#main .t[data-i='{i}'] .door").inner_text() == picker.page.evaluate("m => pageShort(m)", m)
+    picker.page.select_option("#sProj", "advent")
+    picker.page.locator(f"#main .t[data-i='{i}'] [data-star]").click()   # unstar in Advent: refused, it is on a page
+    assert "Wandkalender" in picker.text("#toast")
+    assert picker.page.evaluate("i => sel.has(P[i].f)", int(i))
+
+
+def test_newer_photos_keep_the_existing_wall_project(picker):
+    to_wall(picker)
+    picker.page.click("#bFin")
+    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
+    # a photo from a later year arrives: the project id must not change
+    dj = pathlib.Path(picker.demo, "data.js")
+    data = dj.read_text()
+    assert '"t":1795353000' in data
+    dj.write_text(data.replace('"t":1795353000', '"t":1830000000', 1))
+    picker.page.reload()
+    assert picker.page.evaluate("() => WID") == WID
+    assert picker.raw()["active"] == WID and any(pages(picker)[1]["slots"])
+
+
+def test_recommended_order_puts_blurry_last(picker):
+    picker.open()
+    picker.page.select_option("#sSort", "r") if picker.page.locator("#sSort").is_visible() else picker.page.evaluate("() => { F.sort = 'r'; render(); }")
+    sc = picker.page.evaluate("() => vis.map(p => [rankScore(p), p.s])")
+    assert all(a[0] >= b[0] for a, b in zip(sc, sc[1:]))
+    blurry = [k for k, (_, s) in enumerate(sc) if s < 30]
+    sharp = [k for k, (_, s) in enumerate(sc) if s >= 30]
+    assert not blurry or not sharp or min(blurry) > max(sharp)

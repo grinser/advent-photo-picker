@@ -52,7 +52,8 @@ h2{font-size:18px;color:var(--tx);margin:22px 0 10px;font-weight:700;display:fle
 h2 .n{background:var(--btn);border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600}
 h2 .hs{color:var(--ac);font-size:13px;font-weight:600}
 #shown{background:var(--btn);border-radius:12px;padding:3px 12px;font-weight:600;margin-right:8px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+/* Kachelgröße: --tile setzt gallery.js aus dem Regler in der Fußleiste; höchstens so breit, dass zwei Spalten passen */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile,170px),calc(50% - 3px)),1fr));gap:6px}
 .t{position:relative;aspect-ratio:1;background:#000;border-radius:6px;overflow:hidden;cursor:pointer;border:3px solid transparent}
 #main .t[draggable=true]{cursor:grab} #main .t.dragging{opacity:.35}
 #main .t.swap{outline:3px dashed var(--ac);outline-offset:2px}
@@ -116,7 +117,7 @@ textarea{width:100%;height:190px;background:#111;color:#cfe;border:1px solid var
 .bd .cv{background:var(--ac);color:#1b1505;font-weight:700}
 #pre{background:var(--btn);border-radius:12px;padding:3px 12px;font-weight:600;margin-right:8px}
 #pre b{color:var(--ac)}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:40;background:#b3342c;color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:40;background:#b3342c;color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #toast[hidden]{display:none}
 /* ---------- Festliches Design (Knopf 🎄 schaltet um). Die Großansicht bleibt neutral dunkel, damit Farben der Fotos nicht verfälscht wirken. ---------- */
 body.festive{--bg:#0e1d18;--pn:#14302a;--ln:#285045;--tx:#f6efdc;--mu:#a8bcae;--ac:#eabf55;--bad:#e2685c;--ok:#6fcf97;--btn:#1d4037;--pri:#c23b32;--pritx:#fff7e0;
@@ -134,7 +135,6 @@ body.festive header>*{position:relative}
   h2{flex-wrap:wrap} h2 .n{white-space:nowrap}
 
   #months>*{flex:none}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
   #keys,#lb .hint{display:none}
   #lb{flex-direction:column;overflow:auto}
   #lbmain{flex:none;height:72vh;padding:8px}
@@ -160,7 +160,16 @@ body.festive #lbbadge{background:#b3342c;color:#fff7e0;border:1.5px solid var(--
 .pop{position:fixed;right:14px;z-index:6;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;max-width:min(560px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .pop[hidden]{display:none}
 .af{border-radius:14px;padding:2px 10px;font-size:12px;border-color:var(--ac)}
-#stat{padding:0 14px 6px} #keys{padding:0 14px 40px}
+#foot{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:12px;padding:4px 14px;background:var(--pn);border-top:1px solid var(--ln)}
+#stat{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;cursor:default}
+#stat .st{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #stat u{flex:none}
+#stat .sx{display:none} #foot.full #stat .sx{display:inline} #foot.full #stat .st{white-space:normal}
+#tsz{flex:none;display:flex;align-items:center;gap:2px}
+#tszR{width:130px;margin:0 2px;accent-color:var(--ac)}
+.tszb{width:28px;height:28px;padding:0;border:0;background:transparent;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
+.tszb:hover{color:var(--tx)} .tszb[aria-disabled=true]{opacity:.35;cursor:default}
+.sq{display:block;background:currentColor;border-radius:2px} .sq.s{width:7px;height:7px} .sq.l{width:13px;height:13px;border-radius:3px}
+#keys{padding:10px 14px 56px}  /* Platz für die feste Fußleiste */
 .t.kc{outline:3px dashed #fff;outline-offset:2px;z-index:1}
 kbd{background:#33353d;border-radius:4px;padding:0 5px;font:12px ui-monospace,Menlo,monospace}
 

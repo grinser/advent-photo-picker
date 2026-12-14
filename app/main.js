@@ -107,6 +107,9 @@ document.addEventListener("keydown", e => {
   if (!cur) {
     const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
     if (mv) { e.preventDefault(); moveGc(mv[0], mv[1]); return; }
+    if (e.key === "+" || e.key === "=") { setTileStep(Math.min(tileStep, tileMax()) + 1); return; }
+    if (e.key === "-" || e.key === "−") { setTileStep(Math.min(tileStep, tileMax()) - 1); return; }
+    if (e.key === "0") { setTileStep(TILE_DEF); return; }
     if (!gc || !vis.includes(gc)) return;
     if (e.key === "Enter") openLb(gc);
     else if (e.key === " ") { e.preventDefault(); toggleSel(gc); }
