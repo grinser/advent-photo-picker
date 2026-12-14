@@ -121,3 +121,10 @@ def test_advent_photos_are_never_suggested_but_can_be_placed(picker):
     f = sorted(adv)[0]
     picker.page.evaluate("f => wallPlace(byName.get(f), photoMonth(byName.get(f)))", f)
     assert any(s and s["f"] == f for pg in pages(picker) for s in pg["slots"])
+
+
+def test_month_headers_count_the_page_not_doors(picker):
+    to_wall(picker)
+    picker.page.click("#bAll")
+    hs = picker.page.locator("[data-hs]").all_text_contents()
+    assert hs and all("auf der Seite" in h and "Türchen" not in h for h in hs)

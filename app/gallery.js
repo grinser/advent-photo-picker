@@ -97,7 +97,7 @@ function head() {
   setRow("places", EPL.length > 1 ? '<span class="hint">' + L("Orte:", "Places:") + '</span>' + shown.map(e => '<button class="chip' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '">' + (e.best ? '<img loading="lazy" src="' + url("thumbs", e.best) + '" alt="">' : "") + "<span>" + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
     (OTHER.length ? '<button class="chip nope' + (F.place === "x" ? " on" : "") + '" data-o="x" title="' + OTHER.length + L(" Orte mit weniger als ", " places with fewer than ") + OTHER_MIN + L(" Bildern", " photos") + '"><span>' + L("Sonstige", "Other") + "</span><i>" + OTHER.reduce((a, e) => a + e.c, 0) + "</i></button>" : "") : "");
   $("plBtn").parentNode.hidden = EPL.length < 2;
-  document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
+  document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; if (wpg) { const m = +el.dataset.hs.slice(5); el.textContent = v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + wpUsed(m) + L(" von ", " of ") + wpg.pages[m].n + L(" auf der Seite", " on the page"); } else el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
   const act = [];
   if (F.place !== "") act.push(["place", L("Ort: ", "Place: ") + plabel(F.place === "x" ? "x" : +F.place)]);
   if (F.ori) act.push(["ori", F.ori === "q" ? L("Querformat", "Landscape") : L("Hochformat", "Portrait")]);
