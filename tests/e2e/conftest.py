@@ -3,7 +3,8 @@ Policy is the real one. Every page error, console error and CSP report fails the
 import json, pathlib
 import pytest
 
-DEMO_KEY = "advent24-demo"   # localStorage key the demo uses, so it never touches a real selection
+# localStorage keys of the demo, so it never touches a real selection: v1 (read only, kept as a backup) and v2
+DEMO_KEY, DEMO_KEY2 = "advent24-demo", "advent24-demo-v2"
 
 
 @pytest.fixture
@@ -42,8 +43,21 @@ class Picker:
         """What the page would save: the global state() of app/state.js."""
         return self.page.evaluate("() => state()")
 
+    def raw(self, key=DEMO_KEY2):
+        """What is stored under a key, parsed, or None."""
+        v = self.page.evaluate("k => localStorage.getItem(k)", key)
+        return None if v is None else json.loads(v)
+
     def saved(self):
-        return json.loads(self.page.evaluate("k => localStorage.getItem(k)", DEMO_KEY) or "{}")
+        """The saved picks in the page's flat form (like state()): from storage v2, or from v1 before the first save."""
+        return self.page.evaluate("([k1, k2]) => { const v2 = localStorage.getItem(k2);"
+                                  " return v2 ? fromV2(JSON.parse(v2)) : JSON.parse(localStorage.getItem(k1) || '{}'); }",
+                                  [DEMO_KEY, DEMO_KEY2])
+
+    def set_saved(self, flat):
+        """Stores picks (flat form) as storage v2 and reloads the page."""
+        self.page.evaluate("([k, s]) => localStorage.setItem(k, JSON.stringify(toV2(s, null)))", [DEMO_KEY2, flat])
+        return self.open()
 
     def tiles(self):
         return self.page.locator("#main .t").count()

@@ -46,8 +46,7 @@ def test_load_selection_file(picker, tmp_path):
     picker.page.on("dialog", lambda d: (picker.problems.append("dialog: " + d.message), d.dismiss()))
     picker.page.click("#bEx")
     picker.page.set_input_files("#exLoad", str(f))
-    picker.page.wait_for_function("() => (JSON.parse(localStorage.getItem('advent24-demo')).cp || {}).bad === undefined"
-                                  " && 'IMG_9999.JPG' in (JSON.parse(localStorage.getItem('advent24-demo')).cp || {})")
+    picker.page.wait_for_function("() => 'IMG_9999.JPG' in (state().cp || {})")
     r = picker.saved()
     assert "IMG_9999.JPG" in r["sel"]                  # kept for another photo set
     assert r["cp"][first] == {"d": [0.2, 0.3]}
@@ -74,4 +73,4 @@ def test_save_selection_downloads_json(picker):
     with picker.page.expect_download() as d:
         picker.page.click("#exJson")
     saved = json.loads(open(d.value.path(), encoding="utf-8").read())
-    assert saved["fin"] == picker.state()["fin"]
+    assert saved["v"] == 2 and saved["projects"]["advent"]["fin"] == picker.state()["fin"]

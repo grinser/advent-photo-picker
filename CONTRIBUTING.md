@@ -19,7 +19,7 @@ Playwright (about 150 MB, once). Without the script: `python3 -m pip install -r 
 
 | Folder            | What it checks                                                                                      |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
-| `tests/e2e/`      | The page with the demo data, in Chromium via [Playwright](https://playwright.dev/python/): views, shortlist, doors, cover, large view, keyboard, export dialog, saved picks, loading a selection, both languages. Any page error, console error, Content Security Policy report or network request fails the test. |
+| `tests/e2e/`      | The page with the demo data, in Chromium via [Playwright](https://playwright.dev/python/): views, shortlist, doors, cover, large view, keyboard, export dialog, saved picks, storage v2 and its migration, backup files, both languages. Any page error, console error, Content Security Policy report or network request fails the test. |
 | `tests/pipeline/` | `export.py` on generated images (and the command from the export dialog, run as it is), and `process.py` → `build.py` on generated images (flags, a second source, a WhatsApp copy). The pipeline tests need the face models (`python download_models.py`) and are skipped without them. |
 | `tests/unit/`     | `common.py`: paths, `EXTRA`, the photo folder guard, the network block.                              |
 

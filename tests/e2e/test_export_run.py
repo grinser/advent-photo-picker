@@ -21,8 +21,8 @@ def test_command_from_the_page_runs_export_py(picker, tmp_path):
     picker.open()
     s = picker.state()
     first = picker.page.evaluate("() => [...door].find(([f, n]) => n === 1)[0]")
-    picker.page.evaluate("([s, f]) => localStorage.setItem('advent24-demo', JSON.stringify(Object.assign(s, {cp: {[f]: {d: [0, 0]}}})))", [s, first])
-    picker.open()
+    s["cp"] = {first: {"d": [0, 0]}}
+    picker.set_saved(s)
     picker.page.click("#bEx")
     cmd = picker.page.locator("#excmd").input_value()
     # export.py reads data.js like after a real run: one line, without the demo's starting picks

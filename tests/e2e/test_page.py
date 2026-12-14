@@ -157,7 +157,7 @@ def test_export_command_lists_doors_in_order_with_crops(picker):
     s = picker.saved()
     first = picker.page.evaluate("() => [...door].find(([f, n]) => n === 1)[0]")
     s["cp"] = {first: {"d": [0.2, 0.3]}}
-    picker.page.evaluate("s => localStorage.setItem('advent24-demo', JSON.stringify(s))", s)
+    picker.set_saved(s)
     picker.open("en")
     picker.page.click("#bEx")
     expect(picker.page.locator("#ex")).to_be_visible()
