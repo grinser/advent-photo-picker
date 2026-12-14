@@ -41,9 +41,10 @@ def test_sidebar_months_filter_and_show_their_doors(picker):
     assert page.locator(f'#months .mo[data-m="{k}"] .dts img').count() == doors
     page.click(f'#months .mo[data-m="{k}"]')
     assert page.evaluate("() => F.month") == k
-    assert page.locator('#months .mo.all').is_visible()  # way back to all months
-    page.click(f'#months .mo[data-m="{k}"]')  # a second click clears it
-    assert page.evaluate("() => F.month") == "" and page.locator('#months .mo.all').count() == 0
+    assert page.locator('#months .mo.all:not(.on)').is_visible()  # way back to all months
+    b = box(picker, f'#months .mo[data-m="{k}"]')
+    page.mouse.click(b["x"] + 20, b["y"] + 8)  # a second click on the same spot clears it: nothing moved
+    assert page.evaluate("() => F.month") == "" and page.locator('#months .mo.all.on').count() == 1
     empty = page.evaluate("() => months.filter(k => ![...sel].some(f => ym(byName.get(f)) === k))")
     assert page.locator("#months .mo.dim").count() == len(empty)
 
@@ -51,7 +52,7 @@ def test_sidebar_months_filter_and_show_their_doors(picker):
 def test_sidebar_places_and_views(picker):
     picker.open()
     page = picker.page
-    page.locator("#places .pl[data-o]").first.click()
+    page.locator("#places .pl:not(.all)").first.click()
     assert page.evaluate("() => F.place") != ""
     page.click("#places .pl.all")
     assert page.evaluate("() => F.place") == ""
@@ -83,3 +84,46 @@ def test_phone_layout(picker):
     assert page.locator("#cal .bar").is_visible()
     page.click("#tabs1 .exm")
     assert page.locator("#ex").is_visible()
+
+
+def test_header_fits_between_phone_and_desktop(picker):
+    page = picker.page
+    for w in [820, 960, 1100]:
+        page.set_viewport_size({"width": w, "height": 800})
+        picker.open()
+        cal, ex = box(picker, "#cal"), box(picker, "#bEx")
+        assert cal["x"] + cal["width"] <= ex["x"], w
+
+
+def test_phone_calendar_bar_uses_the_row(picker):
+    page = picker.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    picker.open()
+    assert box(picker, "#cal")["width"] > 250
+
+
+def test_keyboard_keeps_focus_on_a_month(picker):
+    picker.open()
+    page = picker.page
+    page.focus('#months .mo[data-m]:not([data-m=""])')
+    k = page.evaluate("() => document.activeElement.dataset.m")
+    page.keyboard.press("Enter")
+    assert page.evaluate("() => F.month") == k
+    assert page.evaluate("() => document.activeElement.dataset.m") == k
+
+
+def test_more_than_24_doors(picker):
+    picker.open()
+    page = picker.page
+    page.evaluate("() => { P.filter(p => !isOut(p)).slice(0, 40).forEach(p => { sel.add(p.f); fin.add(p.f); }); save(); render(); }")
+    over = page.evaluate("() => fin.size - MAX")
+    assert over > 0 and page.locator("#cal .slot.full").count() == 24
+    assert page.locator("#cal .calnum.over").count() == 1 and f"{over} zu viel" in picker.text("#cal .calnum")
+    assert page.locator("#bEx.wait").count() == 1 and f"{over} Türchen zu viel" in picker.text("#bEx")
+
+
+def test_english_header(picker):
+    picker.open(lang="en")
+    assert "Who is in it?" in picker.text("#persons")
+    assert "of 24 doors" in picker.text("#cal") and "doors to go" in picker.text("#bEx")
+    assert "All photos" in picker.text("#bAll")

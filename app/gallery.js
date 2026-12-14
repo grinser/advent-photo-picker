@@ -98,7 +98,7 @@ function calBar() {
     '<span class="calnum' + (n > MAX ? " over" : "") + '">' + n + "<small>" + (n > MAX ? L((n - MAX) + " zu viel", (n - MAX) + " too many") : L("von " + MAX + " Türchen", "of " + MAX + " doors")) + "</small></span>" +
     '<span class="bar"><span class="bh"><span><b>' + n + "/" + MAX + "</b> " + L("Türchen", "doors") + "</span><span>" + (cv ? L("Titelbild ✓", "cover ✓") : L("kein Titelbild", "no cover")) + '</span></span><span class="bg">' + Array.from({length: MAX}, (_, k) => "<u" + (k < n ? ' class="f"' : "") + "></u>").join("") + "</span></span>";
   $("cal").classList.toggle("on", F.fin);
-  $("cal").setAttribute("aria-label", L(n + " von " + MAX + " Türchen, Titelbild " + (cv ? "gewählt" : "fehlt") + ". Türchen zeigen", n + " of " + MAX + " doors, cover " + (cv ? "chosen" : "missing") + ". Show the doors"));
+  $("cal").setAttribute("aria-label", L("Türchen: " + n + " von " + MAX + ", Titelbild " + (cv ? "gewählt" : "fehlt"), "Doors: " + n + " of " + MAX + ", cover " + (cv ? "chosen" : "missing")));
 }
 /* Export: gold, sobald 24 Türchen und ein Titelbild da sind, sonst nur umrandet mit dem, was noch fehlt. Öffnen geht immer. */
 function exportBtn() {
@@ -110,20 +110,21 @@ function head() {
   calcDoors();
   document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (!S.pin[p.f]) el.title = doorTitle(p); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
-  $("nAll").textContent = P.filter(p => !isOut(p) || sel.has(p.f)).length; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX; $("nFin").className = n > MAX ? "over" : "";
+  $("nAll").textContent = P.filter(p => sel.has(p.f) || (!isOut(p) && !rej.has(p.f))).length; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX; $("nFin").className = n > MAX ? "over" : "";
   $("bAll").className = viewAll ? "on" : ""; $("bFin").title = L("Nur die " + MAX + " Türchen und das Titelbild zeigen. Titelbild: " + (cover ? "gewählt" : "fehlt noch"), "Show only the " + MAX + " doors and the cover. Cover: " + (cover ? "chosen" : "missing"));
   const per = {}, pre = {}; fin.forEach(f => { const k = ym(byName.get(f)); per[k] = (per[k] || 0) + 1; }); sel.forEach(f => { const k = ym(byName.get(f)); pre[k] = (pre[k] || 0) + 1; });
   calBar(); exportBtn();
   /* Seitenleiste: Monate mit Vorauswahl-Zahl und den Türchen dieses Monats als kleine Bilder; leere Monate blass */
   const mDoors = {}; fin.forEach(f => { const p = byName.get(f), k = ym(p); (mDoors[k] = mDoors[k] || []).push(p); });
-  $("months").innerHTML = (F.month ? '<button class="mo all" data-m="">' + L("← Alle Monate", "← All months") + "</button>" : "") +
+  $("months").innerHTML = /* "Alle Monate" steht immer oben, damit nichts verrutscht: ein zweiter Klick auf dieselbe Stelle hebt die Wahl wieder auf */
+    '<button class="mo all' + (F.month ? "" : " on") + '" data-m="">' + L("Alle Monate", "All months") + "</button>" +
     months.map(k => { const d = (mDoors[k] || []).sort((a, b) => (door.get(a.f) || 99) - (door.get(b.f) || 99) || a.t - b.t);
-      return '<button class="mo' + (F.month === k ? " on" : "") + (d.length || pre[k] ? "" : " dim") + '" data-m="' + k + '" title="' + (per[k] || 0) + L(" Türchen, ", " doors, ") + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '"><span class="top"><span class="mn">' + moName(k) + '</span><span class="st">★ ' + (pre[k] || 0) + "</span></span>" +
+      return '<button class="mo' + (F.month === k ? " on" : "") + (d.length || pre[k] ? "" : " dim") + '" data-m="' + k + '" aria-label="' + moName(k) + ": " + (pre[k] || 0) + L(" in der Vorauswahl, ", " on the shortlist, ") + nDoors(d.length) + '" title="' + (per[k] || 0) + L(" Türchen, ", " doors, ") + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '"><span class="top"><span class="mn">' + moName(k) + '</span><span class="st">★ ' + (pre[k] || 0) + "</span></span>" +
         (d.length ? '<span class="dts">' + d.map(p => '<img loading="lazy" src="' + url("thumbs", p) + '" alt="">').join("") + "</span>" : "") + "</button>"; }).join("");
   setRow("persons", D.persons.length ? '<span class="lab">' + L("Wer ist drauf?", "Who is in it?") + '</span>' + EP.filter(q => !S.hide.includes(q.id)).map(q => '<button class="chip' + (F.person === String(q.id) ? " on" : "") + '" data-p="' + q.id + '"><img src="faces/p' + q.id + '_0.jpg" alt=""><span>' + esc(pname(q.id)) + "</span><i>" + q.c + "</i></button>").join("") + '<button class="chip nope' + (F.nope ? " on" : "") + '" data-nope="1" title="' + L("Nur Bilder, auf denen kein Gesicht erkannt wurde", "Only photos where no face was found") + '"><span>' + L("Ohne Gesichter", "No faces") + "</span><i>" + P.filter(p => !hasFace(p) && (F.out || sel.has(p.f) || !isOut(p))).length + "</i></button>" : "");
   $("pvBtn").parentNode.hidden = !D.persons.length;
   const shown = EPL.filter(e => !e.other);
-  $("places").innerHTML = EPL.length > 1 ? (F.place !== "" ? '<button class="pl all" data-o="">' + L("← Alle Orte", "← All places") + "</button>" : "") + shown.map(e => '<button class="pl' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '"><span>' + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
+  $("places").innerHTML = EPL.length > 1 ? '<button class="pl all' + (F.place === "" ? " on" : "") + '" data-o="">' + L("Alle Orte", "All places") + "</button>" + shown.map(e => '<button class="pl' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '"><span>' + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
     (OTHER.length ? '<button class="pl nope' + (F.place === "x" ? " on" : "") + '" data-o="x" title="' + OTHER.length + L(" Orte mit weniger als ", " places with fewer than ") + OTHER_MIN + L(" Bildern", " photos") + '"><span>' + L("Sonstige", "Other") + "</span><i>" + OTHER.reduce((a, e) => a + e.c, 0) + "</i></button>" : "") : "";
   $("plsec").hidden = EPL.length < 2;
   document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
