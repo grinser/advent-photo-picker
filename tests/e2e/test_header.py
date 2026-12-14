@@ -1,0 +1,85 @@
+"""Header and sidebar: the doors as a calendar bar at the top, "Who is in it?" below it, and on the left the views,
+months and places. On a phone the views become a bar at the bottom and the months a strip."""
+
+
+def box(picker, sel):
+    return picker.page.locator(sel).bounding_box()
+
+
+def test_calendar_bar_shows_the_doors_and_opens_them(picker):
+    picker.open()
+    page = picker.page
+    n = page.evaluate("() => fin.size")
+    assert page.locator("#cal .slot.full").count() == n
+    assert page.locator("#cal .slot").count() == 24
+    assert picker.text("#cal .calnum").startswith(str(n))
+    assert page.locator("#cal .cover:not(.none) img").count() == (1 if page.evaluate("() => !!cover") else 0)
+    page.click("#cal")
+    assert page.evaluate("() => F.fin") and page.locator("#cal.on").count() == 1
+    assert picker.tiles() == n + (1 if page.evaluate("() => !!cover") else 0)  # the cover stands on top, also when it is a door
+    page.click("#cal")
+    assert not page.evaluate("() => F.fin")
+
+
+def test_export_button_says_what_is_missing(picker):
+    picker.open()
+    page = picker.page
+    missing = page.evaluate("() => MAX - fin.size")
+    assert page.locator("#bEx.wait").count() == 1
+    assert f"noch {missing} Türchen" in picker.text("#bEx")
+    page.evaluate("() => { P.filter(p => !isOut(p)).slice(0, 40).forEach(p => { if (fin.size < MAX) { sel.add(p.f); fin.add(p.f); } }); cover = cover || [...fin][0]; save(); render(); }")
+    assert page.locator("#bEx.pri").count() == 1 and picker.text("#bEx") == "Export …"
+    page.click("#bEx")
+    assert page.locator("#ex").is_visible()
+
+
+def test_sidebar_months_filter_and_show_their_doors(picker):
+    picker.open()
+    page = picker.page
+    k = page.evaluate("() => ym(byName.get([...fin][0]))")
+    doors = page.evaluate("k => [...fin].filter(f => ym(byName.get(f)) === k).length", k)
+    assert page.locator(f'#months .mo[data-m="{k}"] .dts img').count() == doors
+    page.click(f'#months .mo[data-m="{k}"]')
+    assert page.evaluate("() => F.month") == k
+    assert page.locator('#months .mo.all').is_visible()  # way back to all months
+    page.click(f'#months .mo[data-m="{k}"]')  # a second click clears it
+    assert page.evaluate("() => F.month") == "" and page.locator('#months .mo.all').count() == 0
+    empty = page.evaluate("() => months.filter(k => ![...sel].some(f => ym(byName.get(f)) === k))")
+    assert page.locator("#months .mo.dim").count() == len(empty)
+
+
+def test_sidebar_places_and_views(picker):
+    picker.open()
+    page = picker.page
+    page.locator("#places .pl[data-o]").first.click()
+    assert page.evaluate("() => F.place") != ""
+    page.click("#places .pl.all")
+    assert page.evaluate("() => F.place") == ""
+    page.click("#bOnly")
+    assert page.evaluate("() => F.only") and page.locator("#bOnly.on").count() == 1
+    assert picker.tiles() == page.evaluate("() => sel.size")
+
+
+def test_sidebar_stays_below_the_header(picker):
+    picker.open()
+    page = picker.page
+    page.evaluate("() => scrollTo(0, 2000)")
+    page.wait_for_timeout(100)
+    assert abs(box(picker, "#side")["y"] - box(picker, "#hd")["height"]) <= 1
+    assert box(picker, "#side .tabs")["y"] > 0
+
+
+def test_phone_layout(picker):
+    page = picker.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    picker.open()
+    assert not page.locator("#side h2").first.is_visible() and not page.locator("#bEx").is_visible()
+    bar = box(picker, "#tabs1")
+    assert abs(bar["y"] + bar["height"] - 844) <= 1  # the views sit at the bottom
+    assert box(picker, "#foot")["y"] + box(picker, "#foot")["height"] <= bar["y"] + 1
+    for sel in ["#bFilter", "#bGear"]:  # nothing in the header runs off the screen
+        b = box(picker, sel)
+        assert b["x"] + b["width"] <= 390
+    assert page.locator("#cal .bar").is_visible()
+    page.click("#tabs1 .exm")
+    assert page.locator("#ex").is_visible()

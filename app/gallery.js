@@ -87,21 +87,45 @@ function fillMore() {
   const q = $("mpq").value.trim().toLowerCase();
   $("mplist").innerHTML = [...$($("mp").dataset.row).querySelectorAll(".chip")].filter(c => !q || c.textContent.toLowerCase().includes(q)).map(c => c.outerHTML).join("") || '<span class="hint">' + L("Nichts gefunden.", "Nothing found.") + "</span>";
 }
+/* Kopf: die 24 Türchen als kleine Bilder in Kalender-Reihenfolge, dazu das Titelbild. Ein Klick zeigt die Türchen-Ansicht. */
+function calBar() {
+  const n = fin.size, byNo = [];
+  if (door.size) door.forEach((k, f) => { byNo[k - 1] = byName.get(f); });
+  else [...fin].map(f => byName.get(f)).sort((a, b) => a.t - b.t).slice(0, MAX).forEach((p, k) => { byNo[k] = p; });
+  const cv = cover && byName.get(cover);
+  $("cal").innerHTML = '<span class="slots">' + Array.from({length: MAX}, (_, k) => byNo[k] ? '<span class="slot full"><img loading="lazy" src="' + url("thumbs", byNo[k]) + '" alt="">' + (door.size ? "<b>" + (k + 1) + "</b>" : "") + "</span>" : '<span class="slot"></span>').join("") + "</span>" +
+    '<span class="cover' + (cv ? "" : " none") + '">' + (cv ? '<img src="' + url("thumbs", cv) + '" alt="">' : "") + "<span>" + L("Titelbild", "Cover") + "</span></span>" +
+    '<span class="calnum' + (n > MAX ? " over" : "") + '">' + n + "<small>" + (n > MAX ? L((n - MAX) + " zu viel", (n - MAX) + " too many") : L("von " + MAX + " Türchen", "of " + MAX + " doors")) + "</small></span>" +
+    '<span class="bar"><span class="bh"><span><b>' + n + "/" + MAX + "</b> " + L("Türchen", "doors") + "</span><span>" + (cv ? L("Titelbild ✓", "cover ✓") : L("kein Titelbild", "no cover")) + '</span></span><span class="bg">' + Array.from({length: MAX}, (_, k) => "<u" + (k < n ? ' class="f"' : "") + "></u>").join("") + "</span></span>";
+  $("cal").classList.toggle("on", F.fin);
+  $("cal").setAttribute("aria-label", L(n + " von " + MAX + " Türchen, Titelbild " + (cv ? "gewählt" : "fehlt") + ". Türchen zeigen", n + " of " + MAX + " doors, cover " + (cv ? "chosen" : "missing") + ". Show the doors"));
+}
+/* Export: gold, sobald 24 Türchen und ein Titelbild da sind, sonst nur umrandet mit dem, was noch fehlt. Öffnen geht immer. */
+function exportBtn() {
+  const n = fin.size, miss = [n < MAX ? L("noch " + (MAX - n) + " Türchen", (MAX - n) + " doors to go") : n > MAX ? L((n - MAX) + " Türchen zu viel", (n - MAX) + " doors too many") : "", cover ? "" : L("Titelbild fehlt", "no cover yet")].filter(Boolean);
+  $("bEx").className = miss.length ? "wait" : "pri";
+  $("bEx").innerHTML = L("Export …", "Export …") + (miss.length ? "<small>" + esc(miss.join(" · ")) + "</small>" : "");
+}
 function head() {
   calcDoors();
   document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (!S.pin[p.f]) el.title = doorTitle(p); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
-  $("nAll").textContent = viewAll ? vis.length : ""; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX + (n > MAX ? L(" · " + (n - MAX) + " zu viel", " · " + (n - MAX) + " too many") : "") + (cover ? L(" +Titel", " +cover") : ""); $("nFin").className = n > MAX ? "over" : "";
+  $("nAll").textContent = P.filter(p => !isOut(p) || sel.has(p.f)).length; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX; $("nFin").className = n > MAX ? "over" : "";
   $("bAll").className = viewAll ? "on" : ""; $("bFin").title = L("Nur die " + MAX + " Türchen und das Titelbild zeigen. Titelbild: " + (cover ? "gewählt" : "fehlt noch"), "Show only the " + MAX + " doors and the cover. Cover: " + (cover ? "chosen" : "missing"));
   const per = {}, pre = {}; fin.forEach(f => { const k = ym(byName.get(f)); per[k] = (per[k] || 0) + 1; }); sel.forEach(f => { const k = ym(byName.get(f)); pre[k] = (pre[k] || 0) + 1; });
-  $("months").innerHTML = '<button class="mo' + (F.month === "" ? " on" : "") + '" data-m="">' + L("Alle<small>Monate</small>", "All<small>months</small>") + '</button>' +
-    months.map(k => '<button class="mo' + (F.month === k ? " on" : "") + '" data-m="' + k + '" title="' + (per[k] || 0) + L(" Türchen, ", " doors, ") + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '"><b class="' + ((per[k] || 0) >= 2 ? "full" : "") + '"><i class="dr"></i>' + (per[k] || 0) + '</b><span class="st">★ ' + (pre[k] || 0) + "</span><small>" + moName(k) + "</small></button>").join("");
-  setRow("persons", D.persons.length ? '<span class="hint">' + L("Personen:", "People:") + '</span>' + '<button class="chip nope' + (F.nope ? " on" : "") + '" data-nope="1" title="' + L("Nur Bilder, auf denen kein Gesicht erkannt wurde", "Only photos where no face was found") + '"><span>' + L("Ohne Gesichter", "No faces") + "</span><i>" + P.filter(p => !hasFace(p) && (F.out || sel.has(p.f) || !isOut(p))).length + "</i></button>" + EP.filter(q => !S.hide.includes(q.id)).map(q => '<button class="chip' + (F.person === String(q.id) ? " on" : "") + '" data-p="' + q.id + '"><img src="faces/p' + q.id + '_0.jpg" alt=""><span>' + esc(pname(q.id)) + "</span><i>" + q.c + "</i></button>").join("") : "");
+  calBar(); exportBtn();
+  /* Seitenleiste: Monate mit Vorauswahl-Zahl und den Türchen dieses Monats als kleine Bilder; leere Monate blass */
+  const mDoors = {}; fin.forEach(f => { const p = byName.get(f), k = ym(p); (mDoors[k] = mDoors[k] || []).push(p); });
+  $("months").innerHTML = (F.month ? '<button class="mo all" data-m="">' + L("← Alle Monate", "← All months") + "</button>" : "") +
+    months.map(k => { const d = (mDoors[k] || []).sort((a, b) => (door.get(a.f) || 99) - (door.get(b.f) || 99) || a.t - b.t);
+      return '<button class="mo' + (F.month === k ? " on" : "") + (d.length || pre[k] ? "" : " dim") + '" data-m="' + k + '" title="' + (per[k] || 0) + L(" Türchen, ", " doors, ") + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '"><span class="top"><span class="mn">' + moName(k) + '</span><span class="st">★ ' + (pre[k] || 0) + "</span></span>" +
+        (d.length ? '<span class="dts">' + d.map(p => '<img loading="lazy" src="' + url("thumbs", p) + '" alt="">').join("") + "</span>" : "") + "</button>"; }).join("");
+  setRow("persons", D.persons.length ? '<span class="lab">' + L("Wer ist drauf?", "Who is in it?") + '</span>' + EP.filter(q => !S.hide.includes(q.id)).map(q => '<button class="chip' + (F.person === String(q.id) ? " on" : "") + '" data-p="' + q.id + '"><img src="faces/p' + q.id + '_0.jpg" alt=""><span>' + esc(pname(q.id)) + "</span><i>" + q.c + "</i></button>").join("") + '<button class="chip nope' + (F.nope ? " on" : "") + '" data-nope="1" title="' + L("Nur Bilder, auf denen kein Gesicht erkannt wurde", "Only photos where no face was found") + '"><span>' + L("Ohne Gesichter", "No faces") + "</span><i>" + P.filter(p => !hasFace(p) && (F.out || sel.has(p.f) || !isOut(p))).length + "</i></button>" : "");
   $("pvBtn").parentNode.hidden = !D.persons.length;
   const shown = EPL.filter(e => !e.other);
-  setRow("places", EPL.length > 1 ? '<span class="hint">' + L("Orte:", "Places:") + '</span>' + shown.map(e => '<button class="chip' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '">' + (e.best ? '<img loading="lazy" src="' + url("thumbs", e.best) + '" alt="">' : "") + "<span>" + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
-    (OTHER.length ? '<button class="chip nope' + (F.place === "x" ? " on" : "") + '" data-o="x" title="' + OTHER.length + L(" Orte mit weniger als ", " places with fewer than ") + OTHER_MIN + L(" Bildern", " photos") + '"><span>' + L("Sonstige", "Other") + "</span><i>" + OTHER.reduce((a, e) => a + e.c, 0) + "</i></button>" : "") : "");
-  $("plBtn").parentNode.hidden = EPL.length < 2;
+  $("places").innerHTML = EPL.length > 1 ? (F.place !== "" ? '<button class="pl all" data-o="">' + L("← Alle Orte", "← All places") + "</button>" : "") + shown.map(e => '<button class="pl' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '"><span>' + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
+    (OTHER.length ? '<button class="pl nope' + (F.place === "x" ? " on" : "") + '" data-o="x" title="' + OTHER.length + L(" Orte mit weniger als ", " places with fewer than ") + OTHER_MIN + L(" Bildern", " photos") + '"><span>' + L("Sonstige", "Other") + "</span><i>" + OTHER.reduce((a, e) => a + e.c, 0) + "</i></button>" : "") : "";
+  $("plsec").hidden = EPL.length < 2;
   document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
   const act = [];
   if (F.place !== "") act.push(["place", L("Ort: ", "Place: ") + plabel(F.place === "x" ? "x" : +F.place)]);

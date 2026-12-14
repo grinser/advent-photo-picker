@@ -13,26 +13,20 @@
 <p id="noapp" style="padding:1em;font:16px sans-serif">Der Ordner <code>app/</code> neben <code>index.html</code> fehlt. Kopiere ihn mit der Seite mit. / The folder <code>app/</code> next to <code>index.html</code> is missing. Copy it along with the page.</p>
 <button id="skip" data-en="Skip to the photos">Zu den Fotos springen</button>
 <header id="hd">
-  <div class="row">
+  <div class="row" id="hrow">
     <h1 data-en="Advent calendar">Adventkalender</h1>
-    <div class="tabs" id="tabs1">
-      <button id="bAll" title="Alle Kandidaten sichten" data-en-title="Review all candidates"><span data-en="Review">Sichten</span> <b id="nAll"></b></button>
-      <button id="bOnly" title="Nur die Vorauswahl zeigen" data-en-title="Show the shortlist only"><span data-en="Shortlist">Vorauswahl</span> <b id="nPre"></b></button>
-      <button id="bFin"><span data-en="Doors">Türchen</span> <b id="nFin"></b></button>
-      <button id="bEx" title="Türchen und Titelbild exportieren" data-en-title="Export the doors and the cover">Export …</button>
-    </div>
-    <span style="flex:1"></span>
-    <div class="row" id="active" style="margin:0"></div>
+    <button id="cal" title="Nur die Türchen und das Titelbild zeigen" data-en-title="Show only the doors and the cover"></button>
+    <span class="grow"></span>
+    <button id="bEx" title="Türchen und Titelbild exportieren" data-en-title="Export the doors and the cover"></button>
+  </div>
+  <div class="row one" id="frow">
+    <div class="row scrollrow" id="persons"></div><div class="rowact" hidden><button class="more" data-more="persons" title="Liste aller Personen mit Suche" data-en-title="List of all people with search" data-en="All ▾">Alle ▾</button><button id="pvBtn" data-pv="1" title="Personen bearbeiten: benennen, zusammenlegen, ausblenden" data-en-title="Edit people: name, merge or hide" aria-label="Personen bearbeiten" data-en-aria="Edit people">✎</button></div>
+    <div class="row" id="active"></div>
     <button id="bFilter" data-pop="fp">Filter ▾</button>
     <button id="bGear" data-pop="gp" title="Anzeige und Einstellungen" data-en-title="View and settings" aria-label="Anzeige und Einstellungen" data-en-aria="View and settings">⚙</button>
   </div>
-  <div class="row" id="months"></div>
-  <div class="facets">
-  <div class="row one"><div class="row scrollrow" id="persons"></div><div class="rowact" hidden><button class="more" data-more="persons" title="Liste aller Personen mit Suche" data-en-title="List of all people with search" data-en="All ▾">Alle ▾</button><button id="pvBtn" data-pv="1" title="Personen bearbeiten: benennen, zusammenlegen, ausblenden" data-en-title="Edit people: name, merge or hide" aria-label="Personen bearbeiten" data-en-aria="Edit people">✎</button></div></div>
-  <div class="row one"><div class="row scrollrow" id="places"></div><div class="rowact" hidden><button class="more" data-more="places" title="Liste aller Orte mit Suche" data-en-title="List of all places with search" data-en="All ▾">Alle ▾</button><button id="plBtn" data-plv="1" title="Orte bearbeiten: umbenennen und zusammenlegen" data-en-title="Edit places: rename and merge" aria-label="Orte bearbeiten" data-en-aria="Edit places">✎</button></div></div>
-  </div>
 </header>
-<p id="first" hidden data-en="Click ☆ on a photo to put it on the shortlist. A + then appears under the star, and clicking it makes the photo one of the 24 doors. Open a photo to compare it with similar ones and to make it the cover. Export … gives you the files.">Klicke bei einem Bild auf ☆, um es in die Vorauswahl zu legen. Unter dem Stern erscheint dann ein +. Mit einem Klick darauf wird das Bild eines der 24 Türchen. Öffne ein Bild, um es mit ähnlichen zu vergleichen und zum Titelbild zu machen. Export … liefert die Dateien.</p>
+
 <div class="pop" id="fp" hidden>
   <div class="row"><label><span data-en="Place">Ort</span> <select id="sPlace"></select></label><label>Format <select id="sOri"><option value="" data-en="all">alle</option><option value="q" data-en="Landscape">Querformat</option><option value="h" data-en="Portrait">Hochformat</option></select></label><label id="lSrc" hidden><span data-en="Source">Quelle</span> <select id="sSrc"></select></label></div>
   <div class="row">
@@ -46,6 +40,22 @@
   <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option></select></label>
     <button id="bTheme" title="Festliches Design an/aus" data-en-title="Festive theme on/off" data-en="🎄 Theme">🎄 Design</button><button data-pv="1" data-en="Edit people …">Personen bearbeiten …</button><button id="bLang">English</button></div>
 </div>
+<div id="wrap">
+<nav id="side" aria-label="Ansichten, Monate und Orte" data-en-aria="Views, months and places">
+  <h2 data-en="Selection">Auswahl</h2>
+  <div class="tabs" id="tabs1">
+    <button id="bAll" title="Alle Kandidaten sichten" data-en-title="Review all candidates"><i class="ic">▦</i><span data-en="All photos">Alle Fotos</span> <b id="nAll"></b></button>
+    <button id="bOnly" title="Nur die Vorauswahl zeigen" data-en-title="Show the shortlist only"><i class="ic">★</i><span data-en="Shortlist">Vorauswahl</span> <b id="nPre"></b></button>
+    <button id="bFin"><i class="ic dr"></i><span data-en="Doors">Türchen</span> <b id="nFin"></b></button>
+    <button class="exm" data-ex="1"><i class="ic">⇩</i><span>Export</span></button>
+  </div>
+  <h2 class="mh" data-en="Months">Monate</h2>
+  <div id="months"></div>
+  <div id="plsec"><h2><span data-en="Places">Orte</span><button id="plBtn" data-plv="1" title="Orte bearbeiten: umbenennen und zusammenlegen" data-en-title="Edit places: rename and merge" aria-label="Orte bearbeiten" data-en-aria="Edit places">✎</button></h2>
+  <div id="places"></div></div>
+</nav>
+<div id="col">
+<p id="first" hidden data-en="Click ☆ on a photo to put it on the shortlist. A + then appears under the star, and clicking it makes the photo one of the 24 doors. Open a photo to compare it with similar ones and to make it the cover. Export … gives you the files.">Klicke bei einem Bild auf ☆, um es in die Vorauswahl zu legen. Unter dem Stern erscheint dann ein +. Mit einem Klick darauf wird das Bild eines der 24 Türchen. Öffne ein Bild, um es mit ähnlichen zu vergleichen und zum Titelbild zu machen. Export … liefert die Dateien.</p>
 <main id="main"></main>
 <footer id="foot">
   <span class="hint" id="stat"></span>
@@ -55,7 +65,9 @@
     <button id="tszUp" class="tszb" aria-label="Größere Kacheln" data-en-aria="Larger tiles"><i class="sq l"></i></button>
   </span>
 </footer>
-<aside class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; or &lt;kbd&gt;Space&lt;/kbd&gt; open · &lt;kbd&gt;.&lt;/kbd&gt; or &lt;kbd&gt;S&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;1&lt;/kbd&gt;–&lt;kbd&gt;3&lt;/kbd&gt; review, shortlist, doors · &lt;kbd&gt;+&lt;/kbd&gt;&lt;kbd&gt;−&lt;/kbd&gt; tile size · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> öffnen · <kbd>.</kbd> oder <kbd>S</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>1</kbd>–<kbd>3</kbd> Sichten, Vorauswahl, Türchen · <kbd>+</kbd><kbd>−</kbd> Kachelgröße · <kbd>Esc</kbd> Markierung aus</aside>
+<aside class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; or &lt;kbd&gt;Space&lt;/kbd&gt; open · &lt;kbd&gt;.&lt;/kbd&gt; or &lt;kbd&gt;S&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;1&lt;/kbd&gt;–&lt;kbd&gt;3&lt;/kbd&gt; all photos, shortlist, doors · &lt;kbd&gt;+&lt;/kbd&gt;&lt;kbd&gt;−&lt;/kbd&gt; tile size · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> oder <kbd>Leertaste</kbd> öffnen · <kbd>.</kbd> oder <kbd>S</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>1</kbd>–<kbd>3</kbd> Alle Fotos, Vorauswahl, Türchen · <kbd>+</kbd><kbd>−</kbd> Kachelgröße · <kbd>Esc</kbd> Markierung aus</aside>
+</div>
+</div>
 
 <div id="lb" hidden role="dialog" aria-modal="true" aria-label="Großansicht" data-en-aria="Large view" tabindex="-1">
   <div id="lbmain">

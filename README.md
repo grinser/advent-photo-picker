@@ -184,14 +184,17 @@ In the page, Filter › Source shows all photos, only yours, only the other pers
 
 ## Use the picker
 
-The page reads from top to bottom like this:
+The page has a header, a sidebar on the left and the photos.
 
-- **Review, Shortlist, Doors:** Review shows every candidate, Shortlist the photos you starred, Doors the 24 doors and
-  the cover.
-- **Months:** each button shows the doors (door symbol) and the starred photos (★) for that month, so you see which
-  months are still empty.
-- **People and Places:** click a chip to see only those photos. "All ▾" at the end of a row opens a list with a search box, and
-  ✎ next to it lets you rename entries and merge the ones that belong together.
+- **Calendar bar** at the top: the 24 doors as small pictures in calendar order, the cover next to them and how many
+  doors you have. Click it to see only the doors and the cover. "Export …" on the right says what is still missing and
+  turns gold once 24 doors and a cover are picked.
+- **Who is in it?** Below it, one chip per person and "No faces": click one to see only those photos. "All ▾" opens a
+  list with a search box, and ✎ lets you rename people and merge the ones that belong together.
+- **Sidebar:** All photos shows every candidate, Shortlist the photos you starred, Doors the 24 doors and the cover.
+  Below that, each month shows its starred photos (★) and its doors as small pictures, so you see which months are
+  still empty; click a month to see only it. Places work the same way, and ✎ next to Places renames and merges them.
+- **On a phone** the views and Export sit in a bar at the bottom, and the months are a strip you swipe.
 - **Star:** click ☆ on a photo to put it on the shortlist. There is no limit.
 - **Door:** a + then appears under the star. Click it to make the photo one of the 24 doors. You can pick more than 24
   while you decide; the counter then shows how many are too many, and the export waits until 24 are left. Doors are

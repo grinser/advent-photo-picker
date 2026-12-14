@@ -31,11 +31,11 @@ document.addEventListener("focusin", e => {  /* Fokus, der trotzdem hinausrutsch
 function syncAria() {
   document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-expanded", !$(b.dataset.pop).hidden));
   document.querySelectorAll("[data-more]").forEach(b => b.setAttribute("aria-expanded", !$("mp").hidden && $("mp").dataset.row === b.dataset.more));
-  document.querySelectorAll(".tabs button:not(#bEx), #months .mo, .facets .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme)").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
+  document.querySelectorAll(".tabs button:not(.exm), #months .mo:not(.all), #places .pl:not(.all), #persons .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme)").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
   $("bTheme").setAttribute("aria-pressed", document.body.classList.contains("festive"));
   document.querySelectorAll("#tabs [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
 }
-new MutationObserver(syncAria).observe($("hd"), {subtree: true, childList: true, attributes: true, attributeFilter: ["class"]});
+["hd", "side"].forEach(id => new MutationObserver(syncAria).observe($(id), {subtree: true, childList: true, attributes: true, attributeFilter: ["class"]}));
 ["fp", "gp", "mp"].forEach(id => new MutationObserver(syncAria).observe($(id), {attributes: true, attributeFilter: ["hidden"]}));
 function closePops() { $("fp").hidden = true; $("gp").hidden = true; $("mp").hidden = true; }
 document.addEventListener("click", e => {
@@ -68,7 +68,8 @@ document.addEventListener("click", e => {
   }
   const t = e.target.closest(".t");
   if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
-  const m = e.target.closest("[data-m]"); if (m) { F.month = m.dataset.m; render(); return; }
+  const m = e.target.closest("[data-m]"); if (m) { F.month = F.month === m.dataset.m ? "" : m.dataset.m; render(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-ex]")) { openEx(); return; }
   const po = e.target.closest("[data-o]"); if (po) { F.place = F.place === po.dataset.o ? "" : po.dataset.o; render(); return; }
   if (e.target.closest("[data-nope]")) { $("bNoPe").onclick(); return; }
   const pe = e.target.closest("[data-p]"); if (pe) { F.nope = false; F.person = F.person === pe.dataset.p ? "" : pe.dataset.p; render(); return; }
@@ -81,7 +82,7 @@ $("bRej").onclick = () => { F.rej = !F.rej; render(); };
 $("bLook").onclick = () => { F.look = !F.look; render(); };
 $("bNew").onclick = () => { F.unseen = !F.unseen; render(); };
 $("bNoPe").onclick = () => { F.nope = !F.nope; if (F.nope) { F.person = ""; F.look = false; } render(); };
-$("bFin").onclick = () => setView(F.fin ? "all" : "fin");
+$("bFin").onclick = () => setView(F.fin ? "all" : "fin"); $("cal").onclick = () => setView(F.fin ? "all" : "fin");
 $("sOri").onchange = e => { F.ori = e.target.value; render(); };
 $("sSrc").onchange = e => { F.src = e.target.value; render(); };
 if (EXTRA.length) {
@@ -170,6 +171,9 @@ $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori;
 applyMerge();
 applyPlaces();
 render(); syncAria();
+/* Die Seitenleiste klebt direkt unter dem Kopf, dessen Höhe sich mit Fensterbreite und Personen-Zeile ändert */
+new ResizeObserver(() => document.documentElement.style.setProperty("--hdh", $("hd").offsetHeight + "px")).observe($("hd"));
+new ResizeObserver(() => document.documentElement.style.setProperty("--tabh", $("tabs1").offsetHeight + "px")).observe($("tabs1"));  /* am Handy ist die Auswahl eine Leiste unten, die Fußleiste sitzt darüber */
 if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
 if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000, "bad"); }
 if (anchor) scrollToFile(anchor);
