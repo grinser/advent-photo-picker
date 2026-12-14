@@ -13,15 +13,43 @@ const isWall = () => ACTIVE === WID;
 const pageName = m => m === 0 ? L("Titelseite", "Cover page") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "long"}) + " " + WALL_YEAR;
 const pageShort = m => m === 0 ? L("Titel", "Cover") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "short"});
 const photoMonth = p => dt(p).getUTCMonth() + 1;
-/* Seiten: 0 = Titel, 1-12 = Monate. n = Fotos im Layout (Vorlage 4, Titel 1); slots hat immer WALL_MAX Plätze, damit ein
+/* Seitenformat und Layouts. Die Seite ist A4 hoch (210 × 297 mm), unten bleibt Platz für das Kalendarium.
+   Rahmen als Anteile der Seite [links, oben, Breite, Höhe]; Ränder 8 mm seitlich, 13 mm oben, 6 mm Abstand, Fotos enden
+   bei 0,872. Die Raster sind eigene, an typischen Wandkalendern gemessen; andere Formate skalieren über PAGE_MM.
+   WALL_DPI: ab dieser effektiven Auflösung gilt ein Platz als gut bzw. ok (Werte der Druckerei für Wandkalender). */
+const PAGE_MM = [210, 297], CAL_TOP = 0.872, WALL_DPI = [210, 120];
+const LAYOUTS = {
+  c1: {k: "c", r: [[.04, .04, .92, .80]]},
+  c2: {k: "c", r: [[.04, .25, .92, .43]]},
+  m1: {r: [[.04, .044, .92, .828]]},
+  m2: {r: [[.04, .044, .92, .404], [.04, .468, .92, .404]]},
+  m3: {r: [[.04, .044, .92, .40], [.04, .472, .45, .40], [.51, .472, .45, .40]]},
+  m3b: {r: [[.04, .044, .45, .828], [.51, .044, .45, .404], [.51, .468, .45, .404]]},
+  m4: {r: [[.04, .044, .45, .40], [.51, .044, .45, .40], [.04, .472, .45, .40], [.51, .472, .45, .40]]},
+  m4b: {r: [[.04, .044, .92, .55], [.04, .612, .29, .26], [.355, .612, .29, .26], [.67, .612, .29, .26]]},
+  m4c: {r: [[.04, .044, .51, .47], [.58, .044, .38, .47], [.04, .534, .51, .338], [.58, .534, .38, .338]]},
+  m4d: {r: [[.04, .044, .60, .40], [.67, .044, .29, .40], [.04, .472, .29, .40], [.35, .472, .61, .40]]},
+  m4e: {r: [[.04, .044, .45, .49], [.04, .556, .45, .316], [.51, .044, .45, .316], [.51, .382, .45, .49]]},
+};
+const layN = id => LAYOUTS[id].r.length;
+const layFor = (m, n) => m === 0 ? "c1" : ({1: "m1", 2: "m2", 3: "m3", 4: "m4"})[n] || "m4";
+const layOk = (m, id) => !!LAYOUTS[id] && (m === 0 ? true : LAYOUTS[id].k !== "c");
+const layName = id => ({c1: L("Ein Foto, groß", "One photo, large"), c2: L("Ein Foto, quer in der Mitte", "One photo, landscape in the middle"), m1: L("1 Foto", "1 photo"), m2: L("2 quer", "2 landscape"), m3: L("3: 1 quer, 2 hoch", "3: 1 landscape, 2 portrait"), m3b: L("3: 1 hoch, 2 quer", "3: 1 portrait, 2 landscape"), m4: L("4 hoch", "4 portrait"), m4b: L("4: 1 groß, 3 klein", "4: 1 large, 3 small"), m4c: L("4: Raster breit/schmal", "4: wide/narrow grid"), m4d: L("4: versetzt quer/hoch", "4: staggered landscape/portrait"), m4e: L("4: versetzt hoch", "4: staggered portrait")})[id] || id;
+/* Form eines Rahmens: Seitenverhältnis Breite/Höhe in mm */
+const rectAR = r => (r[2] * PAGE_MM[0]) / (r[3] * PAGE_MM[1]);
+/* effektive Auflösung: das Foto füllt den Rahmen (Ausschnitt), also zählt die knappere Richtung */
+function slotDpi(p, r) { if (!p.w || !p.h) return 0; return Math.round(Math.min(p.w / (r[2] * PAGE_MM[0] / 25.4), p.h / (r[3] * PAGE_MM[1] / 25.4))); }
+const dpiLevel = d => d >= WALL_DPI[0] ? 2 : d >= WALL_DPI[1] ? 1 : 0;
+/* Seiten: 0 = Titel, 1-12 = Monate. lay = Layout-ID, n = Zahl seiner Rahmen; slots hat immer WALL_MAX Plätze, damit ein
    Foto nicht verloren geht, wenn das Layout kleiner wird (es steht dann unter der Seite als "passt nicht"). */
 function wallNorm(w) {
   const pages = [];
   for (let m = 0; m <= 12; m++) {
     const old = (Array.isArray(w.pages) ? w.pages : []).find(x => x && x.m === m) || {};
-    const n = Number.isInteger(old.n) && old.n >= 1 && old.n <= WALL_MAX ? old.n : (m === 0 ? 1 : 4);
+    const n0 = Number.isInteger(old.n) && old.n >= 1 && old.n <= WALL_MAX ? old.n : (m === 0 ? 1 : 4);
+    const lay = typeof old.lay === "string" && layOk(m, old.lay) ? old.lay : layFor(m, n0), n = layN(lay);
     const slots = []; for (let k = 0; k < WALL_MAX; k++) { const s = Array.isArray(old.slots) ? old.slots[k] : null; slots.push(s && typeof s.f === "string" ? s : null); }
-    pages.push(Object.assign({}, old, {m, n, slots}));
+    pages.push(Object.assign({}, old, {m, lay, n, slots}));
   }
   return Object.assign({}, w, {type: "wall", year: WALL_YEAR, pages});
 }
@@ -61,8 +89,8 @@ function wallRemove(m, k) { const w = wp(); if (!w || !w.pages[m].slots[k]) retu
 let wallTarget = null;  /* Seite, deren leerer Platz zuletzt angeklickt wurde: F und + legen dorthin statt in den Monat des Fotos */
 function wallToggle(p, m) { const at = wallWhere(p.f); if (at && (m === undefined || at.m === m)) wallRemove(at.m, at.k); else wallPlace(p, m !== undefined ? m : wallTarget !== null ? wallTarget : photoMonth(p)); }
 function wallSwap(a, b) { const w = wp(); if (!w) return; const x = w.pages[a.m].slots[a.k]; w.pages[a.m].slots[a.k] = w.pages[b.m].slots[b.k]; w.pages[b.m].slots[b.k] = x; wallChanged(); }
-function wallLayout(m, n) {
-  const w = wp(); if (!w) return; const pg = w.pages[m]; pg.n = n;
+function wallLayout(m, id) {
+  const w = wp(); if (!w || !layOk(m, id)) return; const pg = w.pages[m], n = layN(id); pg.lay = id; pg.n = n;
   /* zuerst nachrücken: Fotos hinter dem Layout füllen freie Plätze davor */
   for (let k = n; k < WALL_MAX; k++) if (pg.slots[k]) { const free = pg.slots.slice(0, n).findIndex(s => !s); if (free >= 0) { pg.slots[free] = pg.slots[k]; pg.slots[k] = null; } } const over = w.pages[m].slots.slice(n).filter(Boolean).length; wallChanged(); if (over) toast(L(over + " Foto(s) passen nicht ins Layout und stehen unter der Seite.", over + " photo(s) don't fit the layout and are listed below the page.")); }
 /* Schutz zwischen den Projekten: Ein Foto, das das andere Projekt verwendet, bleibt in der Vorauswahl und wird nicht
@@ -92,11 +120,13 @@ function rankScore(p) {
 
 /* Seiten-Ansicht: 13 Seiten mit Layout, darunter Vorschläge aus der Vorauswahl desselben Monats */
 function slotHtml(pg, k) {
-  const s = pg.slots[k], p = s && byName.get(s.f);
-  if (!s) return '<div class="slot empty" data-slot="' + pg.m + ":" + k + '">+</div>';
-  if (!p) return '<div class="slot gone" data-slot="' + pg.m + ":" + k + '" draggable="true" title="' + esc(s.f) + '">' + L("nicht in diesem Fotostand", "not in this photo set") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
-  const a = advLabel(p);
-  return '<div class="slot" data-slot="' + pg.m + ":" + k + '" draggable="true" title="' + esc(fmt(p)) + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (a ? '<span class="adv">' + esc(a) + "</span>" : "") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
+  const s = pg.slots[k], p = s && byName.get(s.f), r = k < pg.n ? LAYOUTS[pg.lay].r[k] : null;
+  const pos = r ? ' style="left:' + r[0] * 100 + "%;top:" + r[1] * 100 + "%;width:" + r[2] * 100 + "%;height:" + r[3] * 100 + '%"' : "";
+  if (!s) return '<div class="slot empty' + (r ? " " + (rectAR(r) > 1.1 ? "quer" : rectAR(r) < 0.9 ? "hoch" : "quad") : "") + '" data-slot="' + pg.m + ":" + k + '"' + pos + ' title="' + (r ? Math.round(r[2] * PAGE_MM[0] / 10) + " × " + Math.round(r[3] * PAGE_MM[1] / 10) + " cm" : "") + '">+</div>';
+  if (!p) return '<div class="slot gone" data-slot="' + pg.m + ":" + k + '" draggable="true"' + pos + ' title="' + esc(s.f) + '">' + L("nicht in diesem Fotostand", "not in this photo set") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
+  const a = advLabel(p), d = r ? slotDpi(p, r) : 0, lv = dpiLevel(d);
+  const q = r && d ? '<span class="qb q' + lv + '" title="' + L("Druckqualität: ", "Print quality: ") + [L("knapp", "low"), L("ok", "ok"), L("gut", "good")][lv] + " · " + d + " dpi " + L("bei ", "at ") + Math.round(r[2] * PAGE_MM[0] / 10) + " × " + Math.round(r[3] * PAGE_MM[1] / 10) + ' cm"><i>' + ["☹", "😐", "☺"][lv] + "</i></span>" : "";
+  return '<div class="slot" data-slot="' + pg.m + ":" + k + '" draggable="true"' + pos + ' title="' + esc(fmt(p)) + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + q + (a ? '<span class="adv">' + esc(a) + "</span>" : "") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></div>';
 }
 function renderPages() {
   const w = wp();
@@ -108,10 +138,13 @@ function renderPages() {
   h += '<p class="hint">' + L("Ein Klick auf einen Vorschlag legt ihn auf die Seite. Plätze kannst du per Ziehen tauschen. In der Großansicht legt F das Foto auf die Seite seines Monats, T auf die Titelseite.", "Click a suggestion to put it on the page. Drag places onto each other to swap them. In the large view, F puts the photo on the page of its month, T on the cover page.") + "</p><div class='pages'>";
   w.pages.forEach(pg => {
     const used = pg.slots.slice(0, pg.n).filter(Boolean).length;
-    const sug = pool.filter(p => pg.m === 0 || photoMonth(p) === pg.m).slice(0, 12);
+    const fk = pg.slots.slice(0, pg.n).findIndex(s => !s), fr = fk >= 0 ? LAYOUTS[pg.lay].r[fk] : null;
+    /* passt zum nächsten freien Rahmen: gleiche Form (hoch/quer) vor, knappe Auflösung nach hinten */
+    const fit = p => !fr || !p.w ? 0 : ((p.w > p.h) === (rectAR(fr) > 1) ? 0.6 : 0) - (dpiLevel(slotDpi(p, fr)) === 0 ? 1 : 0);
+    const sug = pool.filter(p => pg.m === 0 || photoMonth(p) === pg.m).map((p, i) => [p, i]).sort((a, b) => fit(b[0]) - fit(a[0]) || a[1] - b[1]).slice(0, 12).map(a => a[0]);
     h += '<section class="pg" data-pg="' + pg.m + '"><div class="pgh"><b>' + esc(pageName(pg.m)) + '</b><span class="n">' + used + "/" + pg.n + '</span><select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' +
-      [1, 2, 3, 4].map(n => '<option value="' + n + '"' + (n === pg.n ? " selected" : "") + ">" + n + (n === 1 ? L(" Foto", " photo") : L(" Fotos", " photos")) + "</option>").join("") + "</select></div>" +
-      '<div class="sheet l' + pg.n + '">' + pg.slots.slice(0, pg.n).map((s, k) => slotHtml(pg, k)).join("") + "</div>";
+      Object.keys(LAYOUTS).filter(id => pg.m === 0 ? LAYOUTS[id].k === "c" || id === "m1" : layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select></div>" +
+      '<div class="sheet">' + pg.slots.slice(0, pg.n).map((s, k) => slotHtml(pg, k)).join("") + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
     const over = pg.slots.map((s, k) => k >= pg.n && s ? k : -1).filter(k => k >= 0);
     if (over.length) h += '<div class="over"><span class="hint">' + L("Passt nicht ins Layout:", "Doesn't fit the layout:") + "</span>" + over.map(k => slotHtml(pg, k)).join("") + "</div>";
     h += '<div class="sug">' + (sug.length ? sug.map(p => '<button class="sg" data-sug="' + p.i + '" data-to="' + pg.m + '" title="' + esc(fmt(p)) + L(" · auf diese Seite legen", " · put on this page") + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (advLabel(p) ? '<span class="adv">' + esc(advLabel(p)) + "</span>" : "") + "</button>").join("")

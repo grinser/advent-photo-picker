@@ -40,9 +40,9 @@ def test_suggestion_drag_and_layout_keep_every_photo(picker):
     assert len(apr) == 2
     picker.page.drag_and_drop('[data-slot="4:1"]', '[data-slot="4:0"]')
     assert [s["f"] for s in pages(picker)[4]["slots"][:2]] == apr[::-1]
-    picker.page.select_option('.pg[data-pg="4"] select', "1")
+    picker.page.select_option('.pg[data-pg="4"] select', "m1")
     assert pages(picker)[4]["slots"][0] and picker.page.locator('.pg[data-pg="4"] .over .slot').count() == 1
-    picker.page.select_option('.pg[data-pg="3"] select', "4")
+    picker.page.select_option('.pg[data-pg="3"] select', "m4b")
     assert advent(picker) == before
 
 
@@ -50,7 +50,7 @@ def test_layout_shrink_moves_photos_forward_before_listing_them(picker):
     to_wall(picker)
     picker.page.evaluate("""() => { const w = wp(); const f = [...sel][0]; w.pages[2].slots = [null, {f}, null, null]; save(); }""")
     picker.page.click("#bFin")
-    picker.page.select_option('.pg[data-pg="2"] select', "1")
+    picker.page.select_option('.pg[data-pg="2"] select', "m1")
     s = pages(picker)[2]["slots"]
     assert s[0] and not any(s[1:])
 
@@ -128,3 +128,21 @@ def test_month_headers_count_the_page_not_doors(picker):
     picker.page.click("#bAll")
     hs = picker.page.locator("[data-hs]").all_text_contents()
     assert hs and all("auf der Seite" in h and "Türchen" not in h for h in hs)
+
+
+def test_a4_layouts_frames_and_print_quality(picker):
+    to_wall(picker)
+    # an old entry without a layout id gets one that matches its photo count
+    picker.page.evaluate("() => { const w = V2.projects[WID]; w.pages[5] = {m: 5, n: 3, slots: [null, null, null, null]}; wallOk = false; save(); }")
+    picker.page.click("#bFin")
+    assert picker.page.evaluate("() => wp().pages[5].lay") == "m3"
+    picker.page.select_option('.pg[data-pg="4"] select', "m4b")
+    assert pages(picker)[4]["lay"] == "m4b" and pages(picker)[4]["n"] == 4
+    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
+    slot = picker.page.locator('.pg[data-pg="4"] [data-slot="4:0"]')
+    assert slot.locator(".qb").count() == 1
+    box, sheet = slot.bounding_box(), picker.page.locator('.pg[data-pg="4"] .sheet').bounding_box()
+    assert abs(box["width"] / sheet["width"] - 0.92) < 0.02          # the big frame spans the page width
+    assert abs(sheet["height"] / sheet["width"] - 297 / 210) < 0.02   # A4 portrait
+    # dpi: a 4032 px wide photo in a 19.3 cm wide frame is good, a 1024 px one is low
+    assert picker.page.evaluate("() => [dpiLevel(slotDpi({w: 4032, h: 3024}, LAYOUTS.m4b.r[0])), dpiLevel(slotDpi({w: 1024, h: 768}, LAYOUTS.m4b.r[0]))]") == [2, 0]

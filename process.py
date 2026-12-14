@@ -75,10 +75,14 @@ def work(name):
                 r["la"], r["lo"] = round(la, 5), round(lo, 5)
         except Exception:
             pass
+        # size of the original (upright), before draft() shrinks a large JPEG: the wall calendar computes print dpi from it
+        ow, oh = im.size
+        if ex.get(274) in (5, 6, 7, 8):
+            ow, oh = oh, ow
         if im.format == "JPEG":
             im.draft("RGB", (2400, 2400))
         im = ImageOps.exif_transpose(im).convert("RGB")
-        r["w"], r["h"] = im.size
+        r["w"], r["h"] = ow, oh
         im.thumbnail((1600, 1600), Image.LANCZOS)
         if "/" in name:   # photo from a subfolder: previews mirror the folders
             for d in ("prev", "thumbs"): os.makedirs(os.path.join(OUT, d, os.path.dirname(name)), exist_ok=True)

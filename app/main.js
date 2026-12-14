@@ -63,7 +63,7 @@ $("main").addEventListener("dragstart", e => { if (isWall()) { wallDragStart(e);
 $("main").addEventListener("dragover", e => { if (isWall()) wallDragOver(e); });
 $("main").addEventListener("drop", e => { if (isWall()) wallDrop(e); });
 $("main").addEventListener("dragend", () => { if (isWall()) wallDragEnd(); });
-$("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, +t.value); t.blur(); } });
+$("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, t.value); t.blur(); } });
 $("sProj").insertAdjacentHTML("beforeend", '<option value="' + WID + '">' + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + "</option>");
 $("sProj").onchange = e => { setProject(e.target.value); e.target.blur(); };
 $("bNoAdv").onclick = () => { F.noadv = !F.noadv; render(); };
