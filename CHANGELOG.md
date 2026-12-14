@@ -38,7 +38,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - New header and sidebar. The header shows the 24 doors as a calendar bar with the cover, and "Who is in it?" with
   the people. Export says what is still missing. The views (all photos, shortlist, doors), the months with their doors
   and the places moved into a sidebar on the left, like in a photo app. On a phone the views and Export sit in a bar
-  at the bottom, and the months are a strip.
+  at the bottom, and the months are a strip. There, two fingers change the tile size, and the slider and the counts
+  moved from the status bar into ⚙.
 - Each colour now has one meaning. A gold frame marks a door, in both themes; the shortlist shows the filled gold star
   without a frame. Active tabs, months, chips and filters are light instead of gold, and menus have a plain border.
   Red is for door numbers and errors only: the main button in a dialog is gold, hints are neutral, and "Rejected" in the

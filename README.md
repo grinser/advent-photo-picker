@@ -195,7 +195,8 @@ The page has a header, a sidebar on the left and the photos.
   Below that, each month shows its starred photos (★) and its doors as small pictures, so you see which months are
   still empty; click a month to see only it, and click it again or "All months" to see all. Places work the same
   way, and ✎ next to Places (or ⚙ › Edit places) renames and merges them.
-- **On a phone** the views and Export sit in a bar at the bottom, and the months are a strip you swipe.
+- **On a phone** the views and Export sit in a bar at the bottom, and the months are a strip you swipe. Two fingers
+  in the gallery make the tiles larger or smaller; the slider and the counts are in ⚙.
 - **Star:** click ☆ on a photo to put it on the shortlist. There is no limit.
 - **Door:** a + then appears under the star. Click it to make the photo one of the 24 doors. You can pick more than 24
   while you decide; the counter then shows how many are too many, and the export waits until 24 are left. Doors are

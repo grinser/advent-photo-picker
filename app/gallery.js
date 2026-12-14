@@ -289,3 +289,17 @@ $("tszDn").onclick = () => setTileStep(Math.min(tileStep, tileMax()) - 1);
 $("tszUp").onclick = () => setTileStep(Math.min(tileStep, tileMax()) + 1);
 $("stat").onclick = e => { if (!e.target.closest("[data-resetseen]")) $("foot").classList.toggle("full"); };  /* Antippen zeigt alle Zahlen, auch ohne Tooltip am Handy */
 let tileRT = 0; window.addEventListener("resize", () => { clearTimeout(tileRT); tileRT = setTimeout(() => { showTileStep(); fitTiles(); }, 150); });
+
+/* Handy: keine Fußleiste. Die Kachelgröße ändern zwei Finger (auseinander = größer), Regler und Zahlen stehen im ⚙-Menü. */
+const phone = matchMedia("(max-width: 800px)");
+function placeFoot() { if (phone.matches) { $("gpFoot").prepend($("stat")); $("gpFoot").append($("tsz")); } else $("foot").append($("stat"), $("tsz")); $("gpFoot").hidden = !phone.matches; showTileStep(); }
+phone.addEventListener("change", placeFoot); placeFoot();
+let pinch = null;
+const fingers = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+$("main").addEventListener("touchstart", e => { pinch = e.touches.length === 2 ? {d: fingers(e.touches), k: Math.min(tileStep, tileMax())} : null; }, {passive: true});
+$("main").addEventListener("touchmove", e => {
+  if (!pinch || e.touches.length !== 2) return;
+  const k = pinch.k + Math.round(Math.log(fingers(e.touches) / pinch.d) / Math.log(1.35));  /* etwa ein Drittel mehr Abstand = eine Stufe */
+  if (k !== Math.min(tileStep, tileMax())) setTileStep(k);
+}, {passive: true});
+$("main").addEventListener("touchend", e => { if (e.touches.length < 2) pinch = null; }, {passive: true});

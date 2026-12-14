@@ -36,6 +36,7 @@
   </div>
 </div>
 <div class="pop" id="gp" hidden>
+  <div class="row" id="gpFoot" hidden><span class="hint" id="tszLab" data-en="Tile size, or two fingers in the gallery">Kachelgröße, oder zwei Finger in der Galerie</span></div>
   <div class="row"><button id="bOut" data-en="Show sorted-out photos" title="Unscharfe, dunkle, doppelte Bilder und Screenshots" data-en-title="Blurry and dark photos, duplicates and screenshots">Aussortierte anzeigen</button><button id="bRej" data-en="Show rejected">Abgelehnte anzeigen</button></div>
   <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option></select></label>
     <button id="bTheme" title="Festliches Design an/aus" data-en-title="Festive theme on/off" data-en="🎄 Theme">🎄 Design</button><button data-pv="1" data-en="Edit people …">Personen bearbeiten …</button><button data-plv="1" data-en="Edit places …">Orte bearbeiten …</button><button id="bLang">English</button></div>
@@ -59,7 +60,7 @@
 <main id="main"></main>
 <footer id="foot">
   <span class="hint" id="stat"></span>
-  <span id="tsz" title="Kachelgröße (Tasten + und −)" data-en-title="Tile size (keys + and −)">
+  <span id="tsz" title="Kachelgröße (Tasten + und −, am Handy mit zwei Fingern)" data-en-title="Tile size (keys + and −, two fingers on a phone)">
     <button id="tszDn" class="tszb" aria-label="Kleinere Kacheln" data-en-aria="Smaller tiles"><i class="sq s"></i></button>
     <input type="range" id="tszR" min="0" max="4" step="1" aria-label="Kachelgröße" data-en-aria="Tile size">
     <button id="tszUp" class="tszb" aria-label="Größere Kacheln" data-en-aria="Larger tiles"><i class="sq l"></i></button>

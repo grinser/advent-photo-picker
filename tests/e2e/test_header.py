@@ -77,7 +77,7 @@ def test_phone_layout(picker):
     assert not page.locator("#side h2").first.is_visible() and not page.locator("#bEx").is_visible()
     bar = box(picker, "#tabs1")
     assert abs(bar["y"] + bar["height"] - 844) <= 1  # the views sit at the bottom
-    assert box(picker, "#foot")["y"] + box(picker, "#foot")["height"] <= bar["y"] + 1
+    assert not page.locator("#foot").is_visible()  # no status bar: tile size is in ⚙ and under two fingers
     for sel in ["#bFilter", "#bGear"]:  # nothing in the header runs off the screen
         b = box(picker, sel)
         assert b["x"] + b["width"] <= 390
@@ -127,3 +127,26 @@ def test_english_header(picker):
     assert "Who is in it?" in picker.text("#persons")
     assert "of 24 doors" in picker.text("#cal") and "doors to go" in picker.text("#bEx")
     assert "All photos" in picker.text("#bAll")
+
+
+PINCH = """([a, b]) => {  // two fingers on the gallery, from a px apart to b px apart
+  const m = document.getElementById('main'), y = 400;
+  const tl = d => [new Touch({identifier: 1, target: m, clientX: 195 - d / 2, clientY: y}), new Touch({identifier: 2, target: m, clientX: 195 + d / 2, clientY: y})];
+  const fire = (type, ts) => m.dispatchEvent(new TouchEvent(type, {touches: ts, targetTouches: ts, changedTouches: ts, bubbles: true}));
+  fire('touchstart', tl(a)); fire('touchmove', tl((a + b) / 2)); fire('touchmove', tl(b)); fire('touchend', []);
+  return getComputedStyle(document.querySelector('#main .grid')).gridTemplateColumns.split(' ').length;
+}"""
+
+
+def test_phone_tile_size_by_pinch_and_in_settings(picker):
+    page = picker.page
+    page.set_viewport_size({"width": 390, "height": 844})
+    picker.open()
+    page.evaluate("() => setTileStep(0)")
+    assert page.evaluate(PINCH, [100, 200]) == 2  # fingers apart: larger tiles
+    assert page.evaluate(PINCH, [200, 100]) == 3  # together: smaller tiles again
+    page.click("#bGear")
+    assert page.locator("#gp #tszR").is_visible() and page.locator("#gp #stat").is_visible()
+    page.set_viewport_size({"width": 1280, "height": 900})  # back on a wide window the status bar returns
+    page.wait_for_timeout(100)
+    assert page.locator("#foot #tszR").is_visible()
