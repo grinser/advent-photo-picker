@@ -18,7 +18,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - A wall calendar next to the Advent calendar: choose the project at the top. Both share the shortlist, rejected and
   seen photos. The Pages tab shows a cover page and 12 months, each with a layout of 1 to 4 photos, and suggests photos
   from the shortlist of the same month. A click or F puts a photo on a page, T on the cover page; places swap by drag.
-  Photos in the Advent calendar carry a badge ("Advent 7"), and a filter hides them. The Advent calendar can't change
+  Photos in the Advent calendar are never suggested for a page. In the gallery they carry a badge ("Advent 7"), a
+  filter hides them, and you can still put one on a page by hand. The Advent calendar can't change
   from the wall view. Exporting the pages comes later.
 - Sort "Recommended": main people and faces first, bursts a little forward, blurry photos last.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it

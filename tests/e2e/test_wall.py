@@ -34,14 +34,14 @@ def test_switch_shows_13_pages_and_survives_reload(picker):
 def test_suggestion_drag_and_layout_keep_every_photo(picker):
     before = to_wall(picker)
     picker.page.click("#bFin")
-    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
-    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
-    jan = [s["f"] for s in pages(picker)[1]["slots"] if s]
-    assert len(jan) == 2
-    picker.page.drag_and_drop('[data-slot="1:0"]', '[data-slot="0:0"]')
-    assert pages(picker)[0]["slots"][0]["f"] == jan[0]
-    picker.page.select_option('.pg[data-pg="1"] select', "1")
-    assert pages(picker)[1]["slots"][0] and picker.page.locator('.pg[data-pg="1"] .over .slot').count() == 0
+    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
+    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
+    apr = [s["f"] for s in pages(picker)[4]["slots"] if s]
+    assert len(apr) == 2
+    picker.page.drag_and_drop('[data-slot="4:1"]', '[data-slot="4:0"]')
+    assert [s["f"] for s in pages(picker)[4]["slots"][:2]] == apr[::-1]
+    picker.page.select_option('.pg[data-pg="4"] select', "1")
+    assert pages(picker)[4]["slots"][0] and picker.page.locator('.pg[data-pg="4"] .over .slot').count() == 1
     picker.page.select_option('.pg[data-pg="3"] select', "4")
     assert advent(picker) == before
 
@@ -80,7 +80,7 @@ def test_placed_photo_shows_its_page_and_needs_removing_first(picker):
     i = t.get_attribute("data-i")
     t.locator("[data-door]").click()
     m = picker.page.evaluate("i => wallWhere(P[i].f).m", int(i))
-    assert picker.page.locator(f"#main .t[data-i='{i}'] .door").inner_text() == picker.page.evaluate("m => pageShort(m)", m)
+    assert picker.page.locator(f"#main .t[data-i='{i}'] .door").text_content() == picker.page.evaluate("m => pageShort(m)", m)
     picker.page.select_option("#sProj", "advent")
     picker.page.locator(f"#main .t[data-i='{i}'] [data-star]").click()   # unstar in Advent: refused, it is on a page
     assert "Wandkalender" in picker.text("#toast")
@@ -90,7 +90,7 @@ def test_placed_photo_shows_its_page_and_needs_removing_first(picker):
 def test_newer_photos_keep_the_existing_wall_project(picker):
     to_wall(picker)
     picker.page.click("#bFin")
-    picker.page.locator('.pg[data-pg="1"] .sg').first.click()
+    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
     # a photo from a later year arrives: the project id must not change
     dj = pathlib.Path(picker.demo, "data.js")
     data = dj.read_text()
@@ -98,7 +98,7 @@ def test_newer_photos_keep_the_existing_wall_project(picker):
     dj.write_text(data.replace('"t":1795353000', '"t":1830000000', 1))
     picker.page.reload()
     assert picker.page.evaluate("() => WID") == WID
-    assert picker.raw()["active"] == WID and any(pages(picker)[1]["slots"])
+    assert picker.raw()["active"] == WID and any(pages(picker)[4]["slots"])
 
 
 def test_recommended_order_puts_blurry_last(picker):
@@ -109,3 +109,15 @@ def test_recommended_order_puts_blurry_last(picker):
     blurry = [k for k, (_, s) in enumerate(sc) if s < 30]
     sharp = [k for k, (_, s) in enumerate(sc) if s >= 30]
     assert not blurry or not sharp or min(blurry) > max(sharp)
+
+
+def test_advent_photos_are_never_suggested_but_can_be_placed(picker):
+    to_wall(picker)
+    picker.page.click("#bFin")
+    adv = set(picker.page.evaluate("() => [...fin, cover].filter(Boolean)"))
+    assert adv, "demo needs Advent doors"
+    sugg = picker.page.evaluate("() => [...document.querySelectorAll('.sg')].map(b => P[+b.dataset.sug].f)")
+    assert sugg and not adv & set(sugg)
+    f = sorted(adv)[0]
+    picker.page.evaluate("f => wallPlace(byName.get(f), photoMonth(byName.get(f)))", f)
+    assert any(s and s["f"] == f for pg in pages(picker) for s in pg["slots"])

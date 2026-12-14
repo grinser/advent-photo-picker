@@ -103,7 +103,7 @@ function renderPages() {
   if (!w) return "<p class='hint'>" + lockedMsg() + "</p>";
   const placed = new Set(); w.pages.forEach(pg => pg.slots.forEach(s => s && placed.add(s.f)));
   const filled = w.pages.filter(pg => pg.slots.slice(0, pg.n).every(Boolean)).length;
-  const pool = [...sel].map(f => byName.get(f)).filter(p => p && !placed.has(p.f)).sort((a, b) => rankScore(b) - rankScore(a) || a.t - b.t);
+  const pool = [...sel].map(f => byName.get(f)).filter(p => p && !placed.has(p.f) && !fin.has(p.f) && cover !== p.f).sort((a, b) => rankScore(b) - rankScore(a) || a.t - b.t);
   let h = "<h2>" + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + '<span class="n">' + filled + L(" von 13 Seiten voll · ", " of 13 pages full · ") + placed.size + L(" Fotos", " photos") + "</span></h2>";
   h += '<p class="hint">' + L("Ein Klick auf einen Vorschlag legt ihn auf die Seite. Plätze kannst du per Ziehen tauschen. In der Großansicht legt F das Foto auf die Seite seines Monats, T auf die Titelseite.", "Click a suggestion to put it on the page. Drag places onto each other to swap them. In the large view, F puts the photo on the page of its month, T on the cover page.") + "</p><div class='pages'>";
   w.pages.forEach(pg => {
