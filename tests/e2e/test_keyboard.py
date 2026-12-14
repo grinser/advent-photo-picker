@@ -32,7 +32,7 @@ def test_star_and_door_are_buttons_with_state(picker):
     i = page.evaluate("() => gc.i")
     star = page.locator(f'#main .t[data-i="{i}"] button.star')
     expect(star).to_have_attribute("aria-pressed", "false")
-    page.keyboard.press(" ")
+    page.keyboard.press(".")
     expect(star).to_have_attribute("aria-pressed", "true")
     expect(page.locator(f'#main .t[data-i="{i}"]')).to_have_attribute("aria-label", re.compile("Vorauswahl|shortlist"))
     page.keyboard.press("f")
@@ -100,7 +100,7 @@ def test_focus_moves_on_when_its_tile_goes(picker):
     page.keyboard.press("3")  # doors view
     page.evaluate("() => { gc = vis.find(p => fin.has(p.f) && p.f !== cover); markGc(true); }")
     gone = focused(picker)
-    page.keyboard.press(" ")  # off the shortlist, so it leaves the doors view
+    page.keyboard.press("s")  # off the shortlist, so it leaves the doors view
     now = focused(picker)
     assert now.startswith("tile:") and now != gone
 
@@ -136,3 +136,23 @@ def test_large_view_tabs_report_their_state(picker):
     page.keyboard.press("2")
     expect(page.locator('#tabs [data-tab="m"]')).to_have_attribute("aria-pressed", "true")
     expect(page.locator('#tabs [data-tab="n"]')).to_have_attribute("aria-pressed", "false")
+
+
+def test_space_and_enter_open_only_dot_and_s_star(picker):
+    """Enter opens like in Explorer, Space opens and closes like Quick Look; only . and S touch the shortlist."""
+    picker.open()
+    page = picker.page
+    page.evaluate("() => { gc = vis.find(p => !sel.has(p.f) && !rej.has(p.f)); markGc(true); }")
+    f = page.evaluate("() => gc.f")
+    page.keyboard.press(" ")
+    expect(page.locator("#lb")).to_be_visible()
+    page.keyboard.press("Enter")
+    page.keyboard.press(" ")
+    expect(page.locator("#lb")).to_be_hidden()
+    assert not page.evaluate("f => sel.has(f)", f)
+    page.keyboard.press("Enter")
+    expect(page.locator("#lb")).to_be_visible()
+    page.keyboard.press("s")
+    assert page.evaluate("f => sel.has(f)", f)
+    page.keyboard.press(".")
+    assert not page.evaluate("f => sel.has(f)", f)

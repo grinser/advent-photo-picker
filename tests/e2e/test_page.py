@@ -182,7 +182,7 @@ def test_export_command_lists_doors_in_order_with_crops(picker):
 def test_everything_survives_a_reload(picker):
     picker.open()
     picker.page.keyboard.press("ArrowRight")
-    picker.page.keyboard.press(" ")
+    picker.page.keyboard.press("s")
     before = picker.state()
     picker.page.reload()
     picker.page.wait_for_selector("#main .t")

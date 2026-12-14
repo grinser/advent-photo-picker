@@ -139,8 +139,9 @@ document.addEventListener("keydown", e => {
     if (e.key === "0") { setTileStep(TILE_DEF); return; }
     if ("123".includes(e.key) && e.key !== "") { setView(["all", "pre", "fin"][+e.key - 1]); return; }
     if (!gc || !vis.includes(gc)) return;
-    if (e.key === "Enter") openLb(gc);
-    else if (e.key === " ") { e.preventDefault(); toggleSel(gc); }
+    /* Enter öffnet wie im Explorer, die Leertaste wie Quick Look am Mac. Den Stern setzen Punkt (wie Apple Fotos) und S. */
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLb(gc); }
+    else if (e.key === "." || e.key === "s" || e.key === "S") toggleSel(gc);
     else if (e.key === "f" || e.key === "F") toggleFin(gc);
     else if (e.key === "x" || e.key === "X") toggleRej(gc);
     else if (e.key === "Escape") { gc = null; markGc(); if ($("main").contains(document.activeElement)) document.activeElement.blur(); }
@@ -149,7 +150,9 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") closeLb();
   else if (e.key === "ArrowRight") step(1);
   else if (e.key === "ArrowLeft") step(-1);
-  else if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleSel(cur); }
+  else if (e.key === " ") { e.preventDefault(); closeLb(); }  /* wie Quick Look: dieselbe Taste schließt wieder */
+  else if (e.key === "Enter") e.preventDefault();  /* Enter setzt keinen Stern, damit es überall nur "öffnen" heißt */
+  else if (e.key === "." || e.key === "s" || e.key === "S") toggleSel(cur);
   else if (e.key === "x" || e.key === "X") toggleRej(cur);
   else if (e.key === "f" || e.key === "F") toggleFin(cur);
   else if (e.key === "t" || e.key === "T") toggleCover(cur);
