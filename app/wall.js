@@ -19,22 +19,23 @@ const photoMonth = p => dt(p).getUTCMonth() + 1;
    WALL_DPI: ab dieser effektiven Auflösung gilt ein Platz als gut bzw. ok (Werte der Druckerei für Wandkalender). */
 const PAGE_MM = [210, 297], CAL_TOP = 0.872, WALL_DPI = [210, 120];
 const LAYOUTS = {
-  c1: {k: "c", r: [[.04, .04, .92, .80]]},
-  c2: {k: "c", r: [[.04, .25, .92, .43]]},
-  m1: {r: [[.04, .044, .92, .828]]},
-  m2: {r: [[.04, .044, .92, .404], [.04, .468, .92, .404]]},
-  m3: {r: [[.04, .044, .92, .40], [.04, .472, .45, .40], [.51, .472, .45, .40]]},
-  m3b: {r: [[.04, .044, .45, .828], [.51, .044, .45, .404], [.51, .468, .45, .404]]},
-  m4: {r: [[.04, .044, .45, .40], [.51, .044, .45, .40], [.04, .472, .45, .40], [.51, .472, .45, .40]]},
-  m4b: {r: [[.04, .044, .92, .55], [.04, .612, .29, .26], [.355, .612, .29, .26], [.67, .612, .29, .26]]},
-  m4c: {r: [[.04, .044, .51, .47], [.58, .044, .38, .47], [.04, .534, .51, .338], [.58, .534, .38, .338]]},
-  m4d: {r: [[.04, .044, .60, .40], [.67, .044, .29, .40], [.04, .472, .29, .40], [.35, .472, .61, .40]]},
-  m4e: {r: [[.04, .044, .45, .49], [.04, .556, .45, .316], [.51, .044, .45, .316], [.51, .382, .45, .49]]},
+  c1: {k: "c", r: [[.038, .044, .924, .80]]},
+  c2: {k: "c", r: [[.038, .25, .924, .43]]},
+  m1: {r: [[.038, .044, .924, .828]]},
+  m2: {r: [[.038, .044, .924, .4039], [.038, .4681, .924, .4039]]},
+  m3: {r: [[.038, .044, .924, .4039], [.038, .4681, .4477, .4039], [.5143, .4681, .4477, .4039]]},
+  m3b: {r: [[.038, .044, .4477, .828], [.5143, .044, .4477, .4039], [.5143, .4681, .4477, .4039]]},
+  m4: {r: [[.038, .044, .4477, .4039], [.5143, .044, .4477, .4039], [.038, .4681, .4477, .4039], [.5143, .4681, .4477, .4039]]},
+  m4b: {r: [[.038, .044, .924, .5478], [.038, .612, .289, .26], [.3556, .612, .289, .26], [.6732, .612, .289, .26]]},
+  m4c: {r: [[.038, .044, .5131, .4627], [.5797, .044, .3823, .4627], [.038, .5269, .5131, .3451], [.5797, .5269, .3823, .3451]]},
+  m4d: {r: [[.038, .044, .6054, .4039], [.6720, .044, .2900, .4039], [.038, .4681, .2900, .4039], [.3566, .4681, .6054, .4039]]},
+  m4e: {r: [[.038, .044, .4477, .4911], [.038, .5553, .4477, .3167], [.5143, .044, .4477, .3167], [.5143, .3809, .4477, .4911]]},
 };
 const layN = id => LAYOUTS[id].r.length;
-const layFor = (m, n) => m === 0 ? "c1" : ({1: "m1", 2: "m2", 3: "m3", 4: "m4"})[n] || "m4";
-const layOk = (m, id) => !!LAYOUTS[id] && (m === 0 ? true : LAYOUTS[id].k !== "c");
-const layName = id => ({c1: L("Ein Foto, groß", "One photo, large"), c2: L("Ein Foto, quer in der Mitte", "One photo, landscape in the middle"), m1: L("1 Foto", "1 photo"), m2: L("2 quer", "2 landscape"), m3: L("3: 1 quer, 2 hoch", "3: 1 landscape, 2 portrait"), m3b: L("3: 1 hoch, 2 quer", "3: 1 portrait, 2 landscape"), m4: L("4 hoch", "4 portrait"), m4b: L("4: 1 groß, 3 klein", "4: 1 large, 3 small"), m4c: L("4: Raster breit/schmal", "4: wide/narrow grid"), m4d: L("4: versetzt quer/hoch", "4: staggered landscape/portrait"), m4e: L("4: versetzt hoch", "4: staggered portrait")})[id] || id;
+const layFor = (m, n) => m === 0 && n === 1 ? "c1" : ({1: "m1", 2: "m2", 3: "m3", 4: "m4"})[n] || "m4";
+/* Titelseite: alle Layouts; Monate: ohne die Titel-Layouts */
+const layOk = (m, id) => typeof id === "string" && Object.prototype.hasOwnProperty.call(LAYOUTS, id) && (m === 0 || LAYOUTS[id].k !== "c");
+const layName = id => ({c1: L("Ein Foto, groß", "One photo, large"), c2: L("Ein Foto, quer in der Mitte", "One photo, landscape in the middle"), m1: L("1 Foto", "1 photo"), m2: L("2 quer", "2 landscape"), m3: L("3: 1 quer, 2 hoch", "3: 1 landscape, 2 portrait"), m3b: L("3: 1 groß, 2 klein (alle hoch)", "3: 1 large, 2 small (all portrait)"), m4: L("4 hoch", "4 portrait"), m4b: L("4: 1 groß, 3 klein", "4: 1 large, 3 small"), m4c: L("4: Raster breit/schmal", "4: wide/narrow grid"), m4d: L("4: versetzt breit/schmal", "4: staggered wide/narrow"), m4e: L("4: versetzt hoch/quadratisch", "4: staggered portrait/square")})[id] || id;
 /* Form eines Rahmens: Seitenverhältnis Breite/Höhe in mm */
 const rectAR = r => (r[2] * PAGE_MM[0]) / (r[3] * PAGE_MM[1]);
 /* effektive Auflösung: das Foto füllt den Rahmen (Ausschnitt), also zählt die knappere Richtung */
@@ -47,7 +48,7 @@ function wallNorm(w) {
   for (let m = 0; m <= 12; m++) {
     const old = (Array.isArray(w.pages) ? w.pages : []).find(x => x && x.m === m) || {};
     const n0 = Number.isInteger(old.n) && old.n >= 1 && old.n <= WALL_MAX ? old.n : (m === 0 ? 1 : 4);
-    const lay = typeof old.lay === "string" && layOk(m, old.lay) ? old.lay : layFor(m, n0), n = layN(lay);
+    const lay = layOk(m, old.lay) ? old.lay : layFor(m, n0), n = layN(lay);
     const slots = []; for (let k = 0; k < WALL_MAX; k++) { const s = Array.isArray(old.slots) ? old.slots[k] : null; slots.push(s && typeof s.f === "string" ? s : null); }
     pages.push(Object.assign({}, old, {m, lay, n, slots}));
   }
@@ -140,10 +141,10 @@ function renderPages() {
     const used = pg.slots.slice(0, pg.n).filter(Boolean).length;
     const fk = pg.slots.slice(0, pg.n).findIndex(s => !s), fr = fk >= 0 ? LAYOUTS[pg.lay].r[fk] : null;
     /* passt zum nächsten freien Rahmen: gleiche Form (hoch/quer) vor, knappe Auflösung nach hinten */
-    const fit = p => !fr || !p.w ? 0 : ((p.w > p.h) === (rectAR(fr) > 1) ? 0.6 : 0) - (dpiLevel(slotDpi(p, fr)) === 0 ? 1 : 0);
+    const fit = p => !fr || !p.w ? 0 : (rectAR(fr) > 1.1 ? (p.w > p.h ? 0.6 : 0) : rectAR(fr) < 0.9 ? (p.w < p.h ? 0.6 : 0) : 0) - (dpiLevel(slotDpi(p, fr)) === 0 ? 1 : 0);
     const sug = pool.filter(p => pg.m === 0 || photoMonth(p) === pg.m).map((p, i) => [p, i]).sort((a, b) => fit(b[0]) - fit(a[0]) || a[1] - b[1]).slice(0, 12).map(a => a[0]);
     h += '<section class="pg" data-pg="' + pg.m + '"><div class="pgh"><b>' + esc(pageName(pg.m)) + '</b><span class="n">' + used + "/" + pg.n + '</span><select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' +
-      Object.keys(LAYOUTS).filter(id => pg.m === 0 ? LAYOUTS[id].k === "c" || id === "m1" : layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select></div>" +
+      Object.keys(LAYOUTS).filter(id => layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select></div>" +
       '<div class="sheet">' + pg.slots.slice(0, pg.n).map((s, k) => slotHtml(pg, k)).join("") + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
     const over = pg.slots.map((s, k) => k >= pg.n && s ? k : -1).filter(k => k >= 0);
     if (over.length) h += '<div class="over"><span class="hint">' + L("Passt nicht ins Layout:", "Doesn't fit the layout:") + "</span>" + over.map(k => slotHtml(pg, k)).join("") + "</div>";

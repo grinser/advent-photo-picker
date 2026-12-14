@@ -21,8 +21,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   Photos in the Advent calendar are never suggested for a page. In the gallery they carry a badge ("Advent 7"), a
   filter hides them, and you can still put one on a page by hand. The Advent calendar can't change
   from the wall view. Exporting the pages comes later.
-- Wall calendar pages are A4 portrait with room for the calendar grid at the bottom. Each page offers ten layouts of 1
-  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two. Each photo on a page shows
+- Wall calendar pages are A4 portrait with room for the calendar grid at the bottom. Each month offers nine layouts of 1
+  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two more of its own. Each photo on a page shows
   its print quality as a green, yellow or orange mark (from 210 and 120 dpi down), with the size of its frame in the
   tooltip. Suggestions favour photos that match the shape of the next free frame and push photos that would print
   poorly to the back.

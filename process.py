@@ -82,6 +82,8 @@ def work(name):
         if im.format == "JPEG":
             im.draft("RGB", (2400, 2400))
         im = ImageOps.exif_transpose(im).convert("RGB")
+        if (im.size[0] > im.size[1]) != (ow > oh) and im.size[0] != im.size[1]:   # rotated on decode (HEIC, late EXIF)
+            ow, oh = oh, ow
         r["w"], r["h"] = ow, oh
         im.thumbnail((1600, 1600), Image.LANCZOS)
         if "/" in name:   # photo from a subfolder: previews mirror the folders

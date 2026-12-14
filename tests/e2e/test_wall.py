@@ -144,5 +144,37 @@ def test_a4_layouts_frames_and_print_quality(picker):
     box, sheet = slot.bounding_box(), picker.page.locator('.pg[data-pg="4"] .sheet').bounding_box()
     assert abs(box["width"] / sheet["width"] - 0.92) < 0.02          # the big frame spans the page width
     assert abs(sheet["height"] / sheet["width"] - 297 / 210) < 0.02   # A4 portrait
-    # dpi: a 4032 px wide photo in a 19.3 cm wide frame is good, a 1024 px one is low
-    assert picker.page.evaluate("() => [dpiLevel(slotDpi({w: 4032, h: 3024}, LAYOUTS.m4b.r[0])), dpiLevel(slotDpi({w: 1024, h: 768}, LAYOUTS.m4b.r[0]))]") == [2, 0]
+    lv = picker.page.evaluate("() => { const p = byName.get(wp().pages[4].slots[0].f); return dpiLevel(slotDpi(p, LAYOUTS.m4b.r[0])); }")
+    assert slot.locator(f".qb.q{lv}").count() == 1
+    # dpi on a full-page frame (19.4 × 24.6 cm): 12 MP is good, 3024 × 4032 portrait is good, 1024 × 768 is low
+    assert picker.page.evaluate("() => [{w: 4032, h: 3024}, {w: 3024, h: 4032}, {w: 1024, h: 768}].map(p => dpiLevel(slotDpi(p, LAYOUTS.m1.r[0])))") == [2, 2, 0]
+
+
+def test_layout_geometry_stays_on_the_page(picker):
+    picker.open()
+    bad = picker.page.evaluate("""() => {
+      const out = [];
+      for (const [id, L0] of Object.entries(LAYOUTS)) {
+        const r = L0.r;
+        r.forEach((a, i) => {
+          if (a[0] < 0 || a[1] < 0 || a[0] + a[2] > 1.0001 || a[1] + a[3] > (L0.k === "c" ? 1 : CAL_TOP + 0.0001)) out.push(id + " out " + i);
+          r.forEach((b, j) => { if (j > i && a[0] < b[0] + b[2] - 1e-4 && b[0] < a[0] + a[2] - 1e-4 && a[1] < b[1] + b[3] - 1e-4 && b[1] < a[1] + a[3] - 1e-4) out.push(id + " overlap " + i + "/" + j); });
+        });
+      }
+      return out; }""")
+    assert bad == []
+
+
+def test_old_and_broken_layout_entries_are_repaired_without_losing_photos(picker):
+    to_wall(picker)
+    f = picker.page.evaluate("() => [...sel].slice(0, 3)")
+    picker.page.evaluate("""f => { const w = V2.projects[WID];
+      w.pages[0] = {m: 0, n: 3, slots: [{f: f[0]}, {f: f[1]}, {f: f[2]}, null]};
+      w.pages[6] = {m: 6, n: 4, lay: "constructor", slots: [null, null, null, null]};
+      w.pages[7] = {m: 7, n: 1, lay: "c2", slots: [null, null, null, null]};
+      wallOk = false; save(); }""", f)
+    picker.page.click("#bFin")
+    got = picker.page.evaluate("() => wp().pages.map(p => p.lay)")
+    assert got[0] == "m3" and got[6] == "m4" and got[7] == "m1"
+    assert [s["f"] for s in picker.page.evaluate("() => wp().pages[0].slots") if s] == f
+    assert picker.page.locator('.pg[data-pg="0"] select').input_value() == "m3"
