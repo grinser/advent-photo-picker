@@ -49,13 +49,14 @@ let seen = new Set(S.seen || []), lastSeen = S.last || "";
 let fin = new Set(arr(S.fin).filter(f => sel.has(f))), cover = covers(S).find(f => byName.has(f)) || "";
 const isQuer = p => p.w > p.h;
 let toastTimer = 0;
-function toast(t, ms) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
+/* kind "bad": Fehler, rot. Sonst ein neutraler Hinweis. */
+function toast(t, ms, kind) { const el = $("toast"); el.textContent = t; el.className = kind || ""; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
 const lockedMsg = () => L("Die gespeicherte Auswahl stammt aus einer neueren Version oder ist beschädigt. Diese Seite speichert deshalb nichts. Öffne die neueste Version oder lade eine Sicherungsdatei.", "The saved selection comes from a newer version or is damaged, so this page saves nothing. Open the newest version or load a backup file.");
 let saveWarned = false;
 function save() {
-  if (LOCKED) { if (!saveWarned) { saveWarned = true; toast(lockedMsg(), 8000); } return; }
+  if (LOCKED) { if (!saveWarned) { saveWarned = true; toast(lockedMsg(), 8000, "bad"); } return; }
   try { V2 = toV2(state(), V2); localStorage.setItem(KEY2, JSON.stringify(V2)); }
-  catch (e) { if (!saveWarned) { saveWarned = true; toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000); } }
+  catch (e) { if (!saveWarned) { saveWarned = true; toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000, "bad"); } }
 }
 
 /* ---------- Personen: Zusammenlegen ---------- */

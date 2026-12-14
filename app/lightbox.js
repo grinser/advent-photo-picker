@@ -19,7 +19,7 @@ function lbInfo() {
   if (EXTRA.length) parts.push(L("Quelle: ", "Source: ") + esc(srcName(srcOf(p))));
   if (p.mine) parts.push(L("Original: ", "Original: ") + esc(p.mine));
   parts.push(esc(p.f));
-  { const inVis = vis.includes(p), list = inVis ? vis : P; parts.unshift('<b style="color:var(--ac)">' + L("Bild ", "Photo ") + (list.indexOf(p) + 1) + L(" von ", " of ") + list.length + "</b> " + (inVis ? L("in der Galerie-Ansicht", "in the gallery view") : L("(nicht in der Galerie-Ansicht. Die Pfeile blättern nach Zeit durch alle Bilder)", "(not in the gallery view. The arrows go through all photos by time)"))); }
+  { const inVis = vis.includes(p), list = inVis ? vis : P; parts.unshift('<b>' + L("Bild ", "Photo ") + (list.indexOf(p) + 1) + L(" von ", " of ") + list.length + "</b> " + (inVis ? L("in der Galerie-Ansicht", "in the gallery view") : L("(nicht in der Galerie-Ansicht. Die Pfeile blättern nach Zeit durch alle Bilder)", "(not in the gallery view. The arrows go through all photos by time)"))); }
   $("lbinfo").innerHTML = parts.join(" · ");
   const isSel = sel.has(p.f), isFin = fin.has(p.f), isCov = cover === p.f, isRej = rej.has(p.f), bd = $("lbbadge");
   $("lSel").textContent = isSel ? L("Aus Vorauswahl entfernen", "Remove from shortlist") : L("☆ In die Vorauswahl", "☆ Add to shortlist"); $("lSel").className = isSel ? "" : "pri";
@@ -28,8 +28,8 @@ function lbInfo() {
   if (!ld.hidden) { const pn = S.pin[p.f] || 0; ld.title = L("Türchennummer festlegen", "Set the door number"); ld.innerHTML = '<option value="0">' + (pn ? L("Nach Datum einordnen", "Place by date") : L("Nr. " + door.get(p.f) + " (nach Datum)", "No. " + door.get(p.f) + " (by date)")) + "</option>" + Array.from({length: MAX}, (_, k) => '<option value="' + (k + 1) + '"' + (pn === k + 1 ? " selected" : "") + ">" + L("Nr. ", "No. ") + (k + 1) + L(" festlegen", " fixed") + "</option>").join(""); }
   $("lCov").textContent = isCov ? L("Titelbild aufheben", "Remove cover") : L("Als Titelbild", "Use as cover");
   $("lRej").textContent = isRej ? L("Ablehnung aufheben", "Undo reject") : L("✕ Ablehnen", "✕ Reject");
-  $("lbimgw").className = isSel ? "sel" : isRej ? "rej" : "";
-  bd.hidden = !(isSel || isRej); bd.className = isRej ? "no" : "";
+  $("lbimgw").className = isFin ? "fin" : isRej ? "rej" : "";
+  bd.hidden = !(isSel || isRej); bd.className = isRej ? "no" : isFin ? "fin" : "";
   bd.textContent = isRej ? L("✕ Abgelehnt", "✕ Rejected") : (isFin ? (door.has(p.f) ? L("★ Türchen ", "★ Door ") + door.get(p.f) : L("★ Finale (" + (fin.size - MAX) + " zu viel)", "★ Final round (" + (fin.size - MAX) + " too many)")) : L("★ Vorauswahl", "★ Shortlist")) + (isCov ? L(" · Titelbild", " · cover") : "");
   drawCrop();
   $("lBack").hidden = !(lastVis && !vis.includes(p));

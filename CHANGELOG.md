@@ -28,6 +28,10 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Changed
 
+- Each colour now has one meaning. A gold frame marks a door, in both themes; the shortlist shows the filled gold star
+  without a frame. Active tabs, months, chips and filters are light instead of gold, and menus have a plain border.
+  Red is for door numbers and errors only: the main button in a dialog is gold, hints are neutral, and "Rejected" in the
+  large view has a grey badge instead of the door's red one.
 - The status line at the bottom stays visible and shows only how many photos are shown and seen. The other numbers
   appear when you point at it, or tap it.
 - Picks are saved in a new format. Stars, rejects, seen photos, people and places form one pool for every project; the
