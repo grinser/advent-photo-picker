@@ -11,6 +11,7 @@
 </head>
 <body>
 <p id="noapp" style="padding:1em;font:16px sans-serif">Der Ordner <code>app/</code> neben <code>index.html</code> fehlt. Kopiere ihn mit der Seite mit. / The folder <code>app/</code> next to <code>index.html</code> is missing. Copy it along with the page.</p>
+<button id="skip" data-en="Skip to the photos">Zu den Fotos springen</button>
 <header id="hd">
   <div class="row">
     <h1 data-en="Advent calendar">Adventkalender</h1>
@@ -23,7 +24,7 @@
     <span style="flex:1"></span>
     <div class="row" id="active" style="margin:0"></div>
     <button id="bFilter" data-pop="fp">Filter ▾</button>
-    <button id="bGear" data-pop="gp" title="Anzeige und Einstellungen" data-en-title="View and settings">⚙</button>
+    <button id="bGear" data-pop="gp" title="Anzeige und Einstellungen" data-en-title="View and settings" aria-label="Anzeige und Einstellungen" data-en-aria="View and settings">⚙</button>
   </div>
   <div class="row" id="months"></div>
   <div class="facets">
@@ -54,15 +55,15 @@
     <button id="tszUp" class="tszb" aria-label="Größere Kacheln" data-en-aria="Larger tiles"><i class="sq l"></i></button>
   </span>
 </footer>
-<div class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; open · &lt;kbd&gt;Space&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;+&lt;/kbd&gt;&lt;kbd&gt;−&lt;/kbd&gt; tile size · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> öffnen · <kbd>Leertaste</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>+</kbd><kbd>−</kbd> Kachelgröße · <kbd>Esc</kbd> Markierung aus</div>
+<aside class="hint" id="keys" data-en="Keys in the gallery: &lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;&lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt; move the marker · &lt;kbd&gt;Enter&lt;/kbd&gt; open · &lt;kbd&gt;Space&lt;/kbd&gt; shortlist · &lt;kbd&gt;F&lt;/kbd&gt; door · &lt;kbd&gt;X&lt;/kbd&gt; reject · &lt;kbd&gt;N&lt;/kbd&gt; next unseen photo · &lt;kbd&gt;1&lt;/kbd&gt;–&lt;kbd&gt;3&lt;/kbd&gt; review, shortlist, doors · &lt;kbd&gt;+&lt;/kbd&gt;&lt;kbd&gt;−&lt;/kbd&gt; tile size · &lt;kbd&gt;Esc&lt;/kbd&gt; marker off">Tasten in der Galerie: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Markierung bewegen · <kbd>Enter</kbd> öffnen · <kbd>Leertaste</kbd> Vorauswahl · <kbd>F</kbd> Türchen · <kbd>X</kbd> ablehnen · <kbd>N</kbd> nächstes ungesehenes Bild · <kbd>1</kbd>–<kbd>3</kbd> Sichten, Vorauswahl, Türchen · <kbd>+</kbd><kbd>−</kbd> Kachelgröße · <kbd>Esc</kbd> Markierung aus</aside>
 
-<div id="lb" hidden>
+<div id="lb" hidden role="dialog" aria-modal="true" aria-label="Großansicht" data-en-aria="Large view" tabindex="-1">
   <div id="lbmain">
     <div id="lbimgw"><img id="lbimg" alt=""><div id="crop" hidden></div><div id="lbbadge" hidden></div></div>
     <div id="lbinfo"></div>
     <div class="row">
       <button id="lSel" class="pri">☆ In die Vorauswahl</button>
-      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden></select>
+      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden aria-label="Türchennummer" data-en-aria="Door number"></select>
       <button id="lCov">Als Titelbild</button>
       <button id="lRej">✕ Ablehnen</button>
       <button id="lPrev">←</button><button id="lNext">→</button>
@@ -86,7 +87,7 @@
   </div>
 </div>
 
-<div id="ex" hidden>
+<div id="ex" hidden role="dialog" aria-modal="true" aria-labelledby="exh" tabindex="-1">
   <div id="exbox">
     <h1 id="exh"></h1>
     <p id="exwarn" style="color:var(--bad);font-weight:600" hidden></p>
@@ -103,13 +104,13 @@
   </div>
 </div>
 
-<div id="toast" hidden></div>
+<div id="toast" hidden role="status" aria-live="polite"></div>
 <div class="pop" id="mp" hidden><input type="search" id="mpq" placeholder="Suchen …" data-en-placeholder="Search …"><div id="mplist"></div></div>
-<div id="plv" hidden>
+<div id="plv" hidden role="dialog" aria-modal="true" aria-label="Orte" data-en-aria="Places" tabindex="-1">
   <div class="row" id="plbar"><h1 data-en="Places">Orte</h1><button class="pri" id="plMerge" data-en="Merge marked">Markierte zusammenlegen</button><span class="hint" id="plHint"></span><span style="flex:1"></span><button id="plClose" data-en="Close">Schließen</button></div>
   <div id="pllist"></div>
 </div>
-<div id="pv" hidden>
+<div id="pv" hidden role="dialog" aria-modal="true" aria-label="Personen" data-en-aria="People" tabindex="-1">
   <div class="row" id="pvbar"><h1 data-en="People">Personen</h1><button class="pri" id="pvMerge" data-en="Merge marked">Markierte zusammenlegen</button><span class="hint" id="pvHint"></span><span style="flex:1"></span><button id="pvClose" data-en="Close">Schließen</button></div>
   <div id="pvlist"></div>
 </div>

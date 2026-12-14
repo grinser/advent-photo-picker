@@ -1,7 +1,42 @@
 "use strict";
 /* Ereignisse und Start. Wird zuletzt geladen. */
 /* ---------- Ereignisse ---------- */
-document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.blur) b.blur(); });  /* sonst löst die Leertaste den zuletzt geklickten Knopf noch einmal aus */
+/* Nach einem Mausklick den Fokus vom Knopf nehmen, sonst löst die Leertaste ihn noch einmal aus. Mit der Tastatur bedient
+   (e.detail 0) behält er den Fokus. */
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.blur && e.detail) b.blur(); });
+
+/* ---------- Dialoge: Großansicht, Export, Personen, Orte ---------- */
+/* Öffnet sich einer (hidden fällt weg), wandert der Fokus hinein, und Tab bleibt darin. Schließt er, kommt der Fokus
+   dorthin zurück, wo er vorher war, falls es das Element noch gibt. */
+const MODALS = ["lb", "ex", "pv", "plv"], modalFrom = {};
+const openModal = () => MODALS.map($).filter(el => !el.hidden).sort((a, b) => (+getComputedStyle(b).zIndex || 0) - (+getComputedStyle(a).zIndex || 0))[0];
+const modalObs = new MutationObserver(recs => recs.forEach(r => {
+  const el = r.target;
+  if (!el.hidden) { if (!el.contains(document.activeElement)) { modalFrom[el.id] = document.activeElement; el.focus({preventScroll: true}); } }
+  else { const back = modalFrom[el.id]; delete modalFrom[el.id]; if (el.contains(document.activeElement) || document.activeElement === document.body) { if (back && back.isConnected && back !== document.body) back.focus({preventScroll: true}); } }
+})); MODALS.forEach(id => modalObs.observe($(id), {attributes: true, attributeFilter: ["hidden"]}));
+document.addEventListener("keydown", e => {
+  if (e.key !== "Tab") return; const m = openModal(); if (!m) return;
+  const f = [...m.querySelectorAll("button, select, input, textarea, [tabindex='0'], #strip, #pvlist, #pllist")].filter(x => !x.disabled && x.offsetParent !== null && x.getAttribute("tabindex") !== "-1" && (x.tagName !== "DIV" || x.scrollHeight > x.clientHeight));  /* ein div nur, wenn er scrollt (dann ist er ein Tab-Halt) */
+  if (!f.length) return; const first = f[0], last = f[f.length - 1], a = document.activeElement;
+  if (!m.contains(a)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && (a === first || a === m)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+}, true);
+document.addEventListener("focusin", e => {  /* Fokus, der trotzdem hinausrutscht (etwa über einen scrollbaren Bereich), kommt zurück */
+  const m = openModal(); if (!m || m.contains(e.target)) return;
+  const f = m.querySelector("button:not([hidden]), select:not([hidden])"); (f || m).focus({preventScroll: true});
+});
+/* Menüs und Umschalter sagen Screenreadern, ob sie offen oder an sind */
+function syncAria() {
+  document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-expanded", !$(b.dataset.pop).hidden));
+  document.querySelectorAll("[data-more]").forEach(b => b.setAttribute("aria-expanded", !$("mp").hidden && $("mp").dataset.row === b.dataset.more));
+  document.querySelectorAll(".tabs button:not(#bEx), #months .mo, .facets .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme), .af").forEach(b => { if (!b.classList.contains("af")) b.setAttribute("aria-pressed", b.classList.contains("on")); });
+  $("bTheme").setAttribute("aria-pressed", document.body.classList.contains("festive"));
+  document.querySelectorAll("#tabs [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
+}
+new MutationObserver(syncAria).observe($("hd"), {subtree: true, childList: true, attributes: true, attributeFilter: ["class"]});
+["fp", "gp", "mp"].forEach(id => new MutationObserver(syncAria).observe($(id), {attributes: true, attributeFilter: ["hidden"]}));
 function closePops() { $("fp").hidden = true; $("gp").hidden = true; $("mp").hidden = true; }
 document.addEventListener("click", e => {
   const pb = e.target.closest("[data-pop]");
@@ -79,20 +114,22 @@ $("sPlace").onchange = e => { F.place = e.target.value; render(); };
 $("lSel").onclick = () => toggleSel(cur); $("lRej").onclick = () => toggleRej(cur);
 $("lPrev").onclick = () => step(-1); $("lNext").onclick = () => step(1); $("lClose").onclick = closeLb;
 document.body.classList.toggle("festive", !S.plain);
-$("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle("festive", !S.plain); save(); };
+$("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle("festive", !S.plain); save(); syncAria(); };
+$("skip").onclick = () => { if (!gc || !vis.includes(gc)) gc = vis[0] || null; markGc(true); if (gc) scrollToFile(gc.f, true); };  /* erster Tab-Halt: über den Kopf hinweg */
 $("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
 $("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
 $("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(toV2(state(), V2), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
 $("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) V2 = mergeV2(V2, j0); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
-  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || (e.target.tagName === "SELECT" && e.key !== "Escape")) return;
   if (e.key === "Escape" && (!$("fp").hidden || !$("gp").hidden)) { closePops(); return; }
   if (!$("pv").hidden) { if (e.key === "Escape") closePv(); return; }
   if (!$("plv").hidden) { if (e.key === "Escape") closePlv(); return; }
   if (!$("mp").hidden) { if (e.key === "Escape") closePops(); return; }
   if (!$("ex").hidden) { if (e.key === "Escape") $("ex").hidden = true; return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ((e.key === "Enter" || e.key === " ") && e.target.tagName === "BUTTON") return;  /* ein Knopf mit Fokus macht, was er sagt */
   if (e.key === "n" || e.key === "N") { nextUnseen(); return; }
   if (!cur) {
     const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
@@ -100,6 +137,7 @@ document.addEventListener("keydown", e => {
     if (e.key === "+" || e.key === "=") { setTileStep(Math.min(tileStep, tileMax()) + 1); return; }
     if (e.key === "-" || e.key === "−") { setTileStep(Math.min(tileStep, tileMax()) - 1); return; }
     if (e.key === "0") { setTileStep(TILE_DEF); return; }
+    if ("123".includes(e.key) && e.key !== "") { setView(["all", "pre", "fin"][+e.key - 1]); return; }
     if (!gc || !vis.includes(gc)) return;
     if (e.key === "Enter") openLb(gc);
     else if (e.key === " ") { e.preventDefault(); toggleSel(gc); }
@@ -128,7 +166,7 @@ try { if (anchor || openAtStart) history.scrollRestoration = "manual"; } catch (
 $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src;
 applyMerge();
 applyPlaces();
-render();
+render(); syncAria();
 if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
 if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000, "bad"); }
 if (anchor) scrollToFile(anchor);

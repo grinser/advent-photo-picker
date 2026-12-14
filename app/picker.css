@@ -107,9 +107,9 @@ textarea{width:100%;height:190px;background:#111;color:#cfe;border:1px solid var
 .t:not(.sel) .star{color:transparent;-webkit-text-stroke:1.4px #fff}
 #exgrid .t::after,#exgrid .star{display:none}
 .t.seen::after{content:var(--seen-label,"✓ gesehen");position:absolute;top:5px;left:5px;background:rgba(0,0,0,.62);color:#d6f5e3;font-size:11px;border-radius:4px;padding:1px 6px}
-.t.last{outline:3px solid #fff;outline-offset:2px;z-index:1;animation:lastp 1.2s ease-in-out 3}
+.t.last::after{animation:lastp 1.2s ease-in-out 3}  /* nur das Etikett, ein Rahmen hieße "Markierung" */
 .t.last::after{content:var(--last-label,"● zuletzt angesehen");background:#fff;color:#111;font-weight:700}
-@keyframes lastp{50%{outline-offset:6px}}
+@keyframes lastp{50%{transform:scale(1.12)}}
 #stat u{cursor:pointer}
 .t .door{position:absolute;top:38px;right:4px;width:30px;height:32px;border-radius:7px 7px 2px 2px;background:rgba(0,0,0,.6);color:#fff;display:none;align-items:center;justify-content:center;font-size:14px;font-weight:700;border:1.5px dashed rgba(255,255,255,.6)}
 .t.sel .door{display:flex}
@@ -141,7 +141,7 @@ body.festive header>*{position:relative}
   #lbside{width:auto;flex:none;height:70vh;border-left:0;border-top:1px solid var(--ln)}
   #strip{grid-template-columns:repeat(3,1fr)}
 }
-@media (prefers-reduced-motion:reduce){body.festive header::before{animation:none}}
+@media (prefers-reduced-motion:reduce){body.festive header::before,.t.last::after{animation:none}}
 body.festive h1,body.festive h2{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;letter-spacing:.2px}
 body.festive h2::before{content:"✦";color:var(--ac)}
 body.festive .t{border-radius:8px}
@@ -164,8 +164,11 @@ body.festive .t.sel .star{background:var(--ac);color:#2a1d00}
 .tszb:hover{color:var(--tx)} .tszb[aria-disabled=true]{opacity:.35;cursor:default}
 .sq{display:block;background:currentColor;border-radius:2px} .sq.s{width:7px;height:7px} .sq.l{width:13px;height:13px;border-radius:3px}
 #keys{padding:10px 14px 56px}  /* Platz für die feste Fußleiste */
-.t.kc{outline:3px dashed #fff;outline-offset:2px;z-index:1}
-kbd{background:#33353d;border-radius:4px;padding:0 5px;font:12px ui-monospace,Menlo,monospace}
+.t.kc{outline:3px solid var(--tx);outline-offset:3px;z-index:1}
+:focus-visible{outline:3px solid var(--tx);outline-offset:2px}
+.t:focus-visible{outline:3px solid var(--tx);outline-offset:3px}  /* Kachel mit Fokus = Markierung */
+#lb:focus,#ex:focus,#pv:focus,#plv:focus{outline:0}
+kbd{background:#33353d;color:var(--tx);border-radius:4px;padding:0 5px;font:12px ui-monospace,Menlo,monospace}
 
 /* ---------- Festliches Design, Farben wie im Artikel: Tannengrün, Gold, Zuckerstangenrot. Systemschriften; nur das Logo trägt die "24" aus Playfair Display (als Pfade, SIL Open Font License 1.1). ---------- */
 body.festive{--bg:#0e2a21;--deep:#0a2019;--pn:#123628;--soft:#163e30;--ln:#2f5446;--tx:#f7eedc;--mu:#b9c4b4;--ac:#f2c14e;--gold-soft:rgba(242,193,78,.32);--candy:#c4302b;--bad:#ff8f8a;--ok:#7fd9a4;--btn:#163e30;--pri:#f2c14e;--pritx:#0e2a21;--on:#f7eedc;--ontx:#0e2a21;--door:#c4302b;--doortx:#fff8ec;
@@ -197,3 +200,7 @@ body.festive #pvbar h1,body.festive #plbar h1,body.festive #exbox h1{color:var(-
 body.festive #lbbadge.fin{box-shadow:inset 0 0 0 1.5px var(--ac),0 2px 10px rgba(0,0,0,.5)}
 
 #noapp { display: none; }  /* shown only when app/ is missing */
+/* Stern und Türchen sind Knöpfe: Knopf-Grundstil zurücksetzen */
+.t .star,.t .door{padding:0;font-family:inherit;cursor:pointer}
+.t .star{border:0}
+#skip{position:fixed;left:8px;top:8px;z-index:30;transform:translateY(-200%)} #skip:focus{transform:none}

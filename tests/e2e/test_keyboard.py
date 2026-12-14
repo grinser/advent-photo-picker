@@ -1,0 +1,90 @@
+"""Keyboard and screen reader: one tab stop for the gallery, focus follows the marker, dialogs take and return focus."""
+import re
+
+from playwright.sync_api import expect
+
+
+def focused(picker):
+    return picker.page.evaluate("() => { const a = document.activeElement; return a.id || (a.classList.contains('t') ? 'tile:' + a.dataset.i : a.tagName); }")
+
+
+def test_skip_button_and_roving_focus(picker):
+    picker.open()
+    page = picker.page
+    page.keyboard.press("Tab")
+    assert focused(picker) == "skip"
+    page.keyboard.press("Enter")
+    first = focused(picker)
+    assert first.startswith("tile:")
+    assert page.locator('#main .t[tabindex="0"]').count() == 1  # the gallery is one tab stop
+    page.keyboard.press("ArrowRight")
+    second = focused(picker)
+    assert second.startswith("tile:") and second != first
+    assert page.locator("#main .t.kc").get_attribute("data-i") == second[5:]
+    page.keyboard.press("Tab")  # out of the gallery, not into the next tile
+    assert not focused(picker).startswith("tile:")
+
+
+def test_star_and_door_are_buttons_with_state(picker):
+    picker.open()
+    page = picker.page
+    page.evaluate("() => { gc = vis.find(p => !sel.has(p.f) && !rej.has(p.f)); markGc(true); }")
+    i = page.evaluate("() => gc.i")
+    star = page.locator(f'#main .t[data-i="{i}"] button.star')
+    expect(star).to_have_attribute("aria-pressed", "false")
+    page.keyboard.press(" ")
+    expect(star).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(f'#main .t[data-i="{i}"]')).to_have_attribute("aria-label", re.compile("Vorauswahl|shortlist"))
+    page.keyboard.press("f")
+    expect(page.locator(f'#main .t[data-i="{i}"] button.door')).to_have_attribute("aria-pressed", "true")
+
+
+def test_large_view_takes_and_returns_focus(picker):
+    picker.open()
+    page = picker.page
+    page.evaluate("() => { gc = vis[3]; markGc(true); }")
+    tile = focused(picker)
+    page.keyboard.press("Enter")
+    expect(page.locator("#lb")).to_be_visible()
+    assert page.evaluate("() => document.getElementById('lb').contains(document.activeElement)")
+    for _ in range(40):  # Tab stays inside the dialog
+        page.keyboard.press("Tab")
+        assert page.evaluate("() => document.getElementById('lb').contains(document.activeElement)"), focused(picker)
+    page.evaluate("() => document.getElementById('lDoor').hidden || document.getElementById('lCrop').focus()")
+    page.keyboard.press("Escape")  # also from a select
+    expect(page.locator("#lb")).to_be_hidden()
+    assert focused(picker) == tile
+
+
+def test_export_dialog_returns_focus_to_its_button(picker):
+    picker.open()
+    page = picker.page
+    page.focus("#bEx")
+    page.keyboard.press("Enter")
+    expect(page.locator("#ex")).to_be_visible()
+    assert page.locator("#ex").get_attribute("role") == "dialog"
+    page.keyboard.press("Escape")
+    expect(page.locator("#ex")).to_be_hidden()
+    assert focused(picker) == "bEx"
+
+
+def test_number_keys_switch_views(picker):
+    picker.open()
+    page = picker.page
+    page.keyboard.press("3")
+    assert page.evaluate("() => F.fin")
+    expect(page.locator("#bFin")).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("2")
+    assert page.evaluate("() => F.only && !F.fin")
+    page.keyboard.press("1")
+    assert page.evaluate("() => !F.only && !F.fin")
+
+
+def test_menus_and_toast_are_announced(picker):
+    picker.open()
+    page = picker.page
+    expect(page.locator("#bFilter")).to_have_attribute("aria-expanded", "false")
+    page.click("#bFilter")
+    expect(page.locator("#bFilter")).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#toast")).to_have_attribute("aria-live", "polite")
+    expect(page.locator("#bGear")).to_have_attribute("aria-label", re.compile("."))

@@ -98,6 +98,6 @@ function closeLb() {
   const last = cur; $("lb").hidden = true; cur = null; lastVis = null; stripList = null; $("lbimg").removeAttribute("src"); render();
   if (!last) return;
   const near = vis.includes(last) ? last : nearestVis(last);
-  if (near) { gc = near; anchor = near.f; markGc(); scrollToFile(near.f, true); writeHash(); }
+  if (near) { gc = near; anchor = near.f; markGc(true); scrollToFile(near.f, true); writeHash(); }
 }
 function step(d) { if (!cur) return; let list = vis.includes(cur) ? vis : P; const k = list.indexOf(cur) + d; if (k >= 0 && k < list.length) openLb(list[k]); }
