@@ -160,7 +160,7 @@ body.festive #lbbadge{background:#b3342c;color:#fff7e0;border:1.5px solid var(--
 .pop{position:fixed;right:14px;z-index:6;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;max-width:min(560px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .pop[hidden]{display:none}
 .af{border-radius:14px;padding:2px 10px;font-size:12px;border-color:var(--ac)}
-#foot{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:12px;padding:4px 14px;background:var(--pn);border-top:1px solid var(--ln)}
+#foot{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:12px;padding:4px 14px;background:var(--pn);border-top:1px solid var(--ln)}
 #stat{flex:1;min-width:0;display:flex;gap:6px;align-items:baseline;cursor:default}
 #stat .st{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #stat u{flex:none}
 #stat .sx{display:none} #foot.full #stat .sx{display:inline} #foot.full #stat .st{white-space:normal}
@@ -169,7 +169,7 @@ body.festive #lbbadge{background:#b3342c;color:#fff7e0;border:1.5px solid var(--
 .tszb{width:28px;height:28px;padding:0;border:0;background:transparent;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--mu)}
 .tszb:hover{color:var(--tx)} .tszb[aria-disabled=true]{opacity:.35;cursor:default}
 .sq{display:block;background:currentColor;border-radius:2px} .sq.s{width:7px;height:7px} .sq.l{width:13px;height:13px;border-radius:3px}
-#keys{padding:10px 14px 40px}
+#keys{padding:10px 14px 56px}  /* Platz für die feste Fußleiste */
 .t.kc{outline:3px dashed #fff;outline-offset:2px;z-index:1}
 kbd{background:#33353d;border-radius:4px;padding:0 5px;font:12px ui-monospace,Menlo,monospace}
 
