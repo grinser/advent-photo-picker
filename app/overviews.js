@@ -8,10 +8,12 @@ function renderPv() {
     const imgs = e.members.map(q => { let h = ""; for (let k = 0; k < (q.n || 0); k++) h += '<img loading="lazy" src="faces/p' + q.id + "_" + k + '.jpg" alt="">'; return h; }).join("");
     return '<div class="pc' + (pick.has(e.id) ? " pick" : "") + (hid ? " hid" : "") + '" data-pc="' + e.id + '"><div class="row"><input type="text" data-pn="' + e.id + '" placeholder="Person ' + (e.id + 1) + '" value="' + esc(S.names[e.id] || "") + '"><b>' + e.c + L(" Bilder", " photos") + "</b>" +
       (e.members.length > 1 ? '<span class="hint">' + e.members.length + L(" Gruppen zusammengelegt", " groups merged") + '</span><button data-split="' + e.id + '">' + L("Trennen", "Split") + '</button>' : "") +
-      '<button data-hide="' + e.id + '">' + (hid ? L("Einblenden", "Show") : L("Ausblenden", "Hide")) + '</button><button data-show="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
+      '<button aria-pressed="' + pick.has(e.id) + '">' + L("Markieren", "Mark") + '</button><button data-hide="' + e.id + '">' + (hid ? L("Einblenden", "Show") : L("Ausblenden", "Hide")) + '</button><button data-show="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
   }).join("");
 }
-function pvChanged() { save(); applyMerge(); renderPv(); }
+/* Nach dem Neuzeichnen den Fokus auf denselben Knopf zurücksetzen (Tastatur) */
+function refocus(list, render) { const a = document.activeElement, i = a && list.contains(a) ? [...list.querySelectorAll("button")].indexOf(a) : -1; render(); if (i >= 0) { const b = list.querySelectorAll("button")[i]; if (b) b.focus({preventScroll: true}); } }
+function pvChanged() { save(); applyMerge(); refocus($("pvlist"), renderPv); }
 function closePv() { $("pv").hidden = true; render(); }
 $("pvClose").onclick = closePv;
 $("pvMerge").onclick = () => {
@@ -48,10 +50,10 @@ function renderPlv() {
     return '<div class="pc' + (ppick.has(e.id) ? " pick" : "") + '" data-plc="' + e.id + '"><div class="row"><input type="text" data-pln="' + e.id + '" placeholder="' + esc(PN[e.id]) + '" value="' + esc(plabel(e.id)) + '"><b>' + e.c + L(" Bilder", " photos") + "</b>" +
       (e.other ? '<span class="hint">' + L("unter „Sonstige“", "under “Other”") + "</span>" : "") +
       (e.members.length > 1 ? '<span class="hint">' + e.members.map(i => esc(PN[i])).join(" + ") + '</span><button data-plsplit="' + e.id + '">' + L("Trennen", "Split") + '</button>' : "") +
-      '<button data-plshow="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
+      '<button aria-pressed="' + ppick.has(e.id) + '">' + L("Markieren", "Mark") + '</button><button data-plshow="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
   }).join("");
 }
-function plvChanged() { save(); applyPlaces(); renderPlv(); }
+function plvChanged() { save(); applyPlaces(); refocus($("pllist"), renderPlv); }
 function closePlv() { $("plv").hidden = true; render(); }
 $("plClose").onclick = closePlv;
 $("plMerge").onclick = () => {

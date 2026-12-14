@@ -19,7 +19,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   one tab stop, and the arrow keys move the focus with the marker. Star and door are real buttons that say whether
   they are on, and each tile reads its date and state. The large view, export, people and places are dialogs: the
   focus moves in, Tab stays inside, and Esc returns it to where it was. Menus, toggles and hints are announced. Keys
-  1, 2 and 3 switch between review, shortlist and doors in the gallery.
+  1, 2 and 3 switch between review, shortlist and doors in the gallery. People and places have a "Mark" button, so
+  merging works without a mouse.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it
   again. The position is saved per photo, separately for the door and the cover. The export still writes whole photos
   and lists every crop in `calendar-photos/crops.json`, which the recipe uses to fill the project file.

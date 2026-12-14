@@ -13,7 +13,7 @@ const openModal = () => MODALS.map($).filter(el => !el.hidden).sort((a, b) => (+
 const modalObs = new MutationObserver(recs => recs.forEach(r => {
   const el = r.target;
   if (!el.hidden) { if (!el.contains(document.activeElement)) { modalFrom[el.id] = document.activeElement; el.focus({preventScroll: true}); } }
-  else { const back = modalFrom[el.id]; delete modalFrom[el.id]; if (el.contains(document.activeElement) || document.activeElement === document.body) { if (back && back.isConnected && back !== document.body) back.focus({preventScroll: true}); } }
+  else { const back = modalFrom[el.id]; delete modalFrom[el.id]; if (el.contains(document.activeElement) || document.activeElement === document.body) { const to = back && back.isConnected && back !== document.body && back.offsetParent !== null ? back : el.id === "pv" || el.id === "plv" ? $("bGear") : null; if (to) to.focus({preventScroll: true}); } }
 })); MODALS.forEach(id => modalObs.observe($(id), {attributes: true, attributeFilter: ["hidden"]}));
 document.addEventListener("keydown", e => {
   if (e.key !== "Tab") return; const m = openModal(); if (!m) return;
@@ -31,7 +31,7 @@ document.addEventListener("focusin", e => {  /* Fokus, der trotzdem hinausrutsch
 function syncAria() {
   document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-expanded", !$(b.dataset.pop).hidden));
   document.querySelectorAll("[data-more]").forEach(b => b.setAttribute("aria-expanded", !$("mp").hidden && $("mp").dataset.row === b.dataset.more));
-  document.querySelectorAll(".tabs button:not(#bEx), #months .mo, .facets .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme), .af").forEach(b => { if (!b.classList.contains("af")) b.setAttribute("aria-pressed", b.classList.contains("on")); });
+  document.querySelectorAll(".tabs button:not(#bEx), #months .mo, .facets .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme)").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
   $("bTheme").setAttribute("aria-pressed", document.body.classList.contains("festive"));
   document.querySelectorAll("#tabs [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
 }
@@ -54,7 +54,7 @@ document.addEventListener("click", e => {
     if (q("data-pln")) return;
     if (q("data-plsplit")) { const id = +q("data-plsplit").dataset.plsplit; PN.forEach((n, i) => { if (i !== id && proot(i) === id) delete S.pl.merge[n]; }); plvChanged(); return; }
     if (q("data-plshow")) { F.place = EPL.find(x => x.id === +q("data-plshow").dataset.plshow).other ? "x" : q("data-plshow").dataset.plshow; closePlv(); return; }
-    if (q("data-plc")) { const id = +q("data-plc").dataset.plc; if (ppick.has(id)) ppick.delete(id); else ppick.add(id); renderPlv(); }
+    if (q("data-plc")) { const id = +q("data-plc").dataset.plc; if (ppick.has(id)) ppick.delete(id); else ppick.add(id); refocus($("pllist"), renderPlv); }
     return;
   }
   if (!$("pv").hidden) {
@@ -63,7 +63,7 @@ document.addEventListener("click", e => {
     if (q("data-split")) { const id = +q("data-split").dataset.split; D.persons.forEach(x => { if (x.id !== id && root(x.id) === id) delete S.merge[x.id]; }); pvChanged(); return; }
     if (q("data-hide")) { const id = +q("data-hide").dataset.hide; S.hide = S.hide.includes(id) ? S.hide.filter(x => x !== id) : S.hide.concat(id); pvChanged(); return; }
     if (q("data-show")) { F.person = q("data-show").dataset.show; closePv(); return; }
-    if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); renderPv(); }
+    if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); refocus($("pvlist"), renderPv); }
     return;
   }
   const t = e.target.closest(".t");
@@ -143,7 +143,7 @@ document.addEventListener("keydown", e => {
     else if (e.key === " ") { e.preventDefault(); toggleSel(gc); }
     else if (e.key === "f" || e.key === "F") toggleFin(gc);
     else if (e.key === "x" || e.key === "X") toggleRej(gc);
-    else if (e.key === "Escape") { gc = null; markGc(); }
+    else if (e.key === "Escape") { gc = null; markGc(); if ($("main").contains(document.activeElement)) document.activeElement.blur(); }
     return;
   }
   if (e.key === "Escape") closeLb();

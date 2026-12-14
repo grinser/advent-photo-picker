@@ -50,7 +50,7 @@ let fin = new Set(arr(S.fin).filter(f => sel.has(f))), cover = covers(S).find(f 
 const isQuer = p => p.w > p.h;
 let toastTimer = 0;
 /* kind "bad": Fehler, rot. Sonst ein neutraler Hinweis. */
-function toast(t, ms, kind) { const el = $("toast"); el.textContent = t; el.className = kind || ""; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
+function toast(t, ms, kind) { const el = $("toast"); el.textContent = t; el.className = kind || ""; el.hidden = false; $("live").textContent = ""; setTimeout(() => { $("live").textContent = t; }, 50);  /* #live bleibt im Baum: Screenreader lesen den Text sicher vor */ clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
 const lockedMsg = () => L("Die gespeicherte Auswahl stammt aus einer neueren Version oder ist beschädigt. Diese Seite speichert deshalb nichts. Öffne die neueste Version oder lade eine Sicherungsdatei.", "The saved selection comes from a newer version or is damaged, so this page saves nothing. Open the newest version or load a backup file.");
 let saveWarned = false;
 function save() {

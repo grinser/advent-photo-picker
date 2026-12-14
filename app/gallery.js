@@ -29,7 +29,7 @@ function tile(p, extra) {
   if (rej.has(p.f)) b += '<span class="r">' + L("abgelehnt", "rejected") + '</span>';
   /* Stern und Türchen sind Knöpfe ohne eigenen Tab-Halt: die Kachel selbst ist der Tab-Halt (roving tabindex, siehe markGc),
      Leertaste und F schalten dort Vorauswahl und Türchen. Screenreader lesen die Kachel über aria-label. */
-  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" role="group" tabindex="-1" aria-label="' + esc(tileLabel(p)) + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + tileSrcset(p) + '" sizes="' + tileW + 'px"' : "") + ' alt=""><button type="button" class="star" data-star="1" tabindex="-1" aria-pressed="' + sel.has(p.f) + '" title="' + starTitle(p) + '" aria-label="' + starTitle(p) + '">★</button><button type="button" class="door" data-door="1" tabindex="-1" aria-pressed="' + fin.has(p.f) + '" title="' + doorTitle(p) + '" aria-label="' + doorTitle(p) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</button><div class="bd">' + b + "</div></div>";
+  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" role="group" tabindex="-1" aria-label="' + esc(tileLabel(p)) + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + tileSrcset(p) + '" sizes="' + tileW + 'px"' : "") + ' alt=""><button type="button" class="star" data-star="1" tabindex="-1" aria-pressed="' + sel.has(p.f) + '" title="' + starTitle(p) + '" aria-label="' + L("Vorauswahl", "Shortlist") + '">★</button><button type="button" class="door" data-door="1" tabindex="-1" aria-pressed="' + fin.has(p.f) + '" title="' + doorTitle(p) + '" aria-label="' + L("Türchen", "Door") + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</button><div class="bd">' + b + "</div></div>";
 }
 const starTitle = p => sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist");
 const doorTitle = p => fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door");
@@ -69,6 +69,7 @@ function render() {
     : L("Keine Bilder für diesen Filter.", "No photos for this filter.")) + "</p>";
   if (F.fin && door.size) document.querySelectorAll("#main .t.fin").forEach(el => { el.draggable = true; el.title += L(" · Auf ein anderes Türchen ziehen, um die Nummern zu tauschen", " · Drag onto another door to swap the numbers"); });
   $("first").hidden = fin.size > 0 || !D.photos.length;
+  if (hadFocus && gc && !vis.includes(gc)) gc = nearestVis(gc);  /* die Kachel mit Fokus ist weg (etwa Türchen entfernt): die nächste nehmen */
   markGc(hadFocus);
   showTileStep(); fitTiles();
   head();
@@ -88,7 +89,7 @@ function fillMore() {
 }
 function head() {
   calcDoors();
-  document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (!S.pin[p.f]) { el.title = doorTitle(p); el.setAttribute("aria-label", el.title); } if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
+  document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (!S.pin[p.f]) el.title = doorTitle(p); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
   $("nAll").textContent = viewAll ? vis.length : ""; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX + (n > MAX ? L(" · " + (n - MAX) + " zu viel", " · " + (n - MAX) + " too many") : "") + (cover ? L(" +Titel", " +cover") : ""); $("nFin").className = n > MAX ? "over" : "";
   $("bAll").className = viewAll ? "on" : ""; $("bFin").title = L("Nur die " + MAX + " Türchen und das Titelbild zeigen. Titelbild: " + (cover ? "gewählt" : "fehlt noch"), "Show only the " + MAX + " doors and the cover. Cover: " + (cover ? "chosen" : "missing"));
@@ -129,7 +130,7 @@ function head() {
 function refreshTiles(p) {
   document.querySelectorAll('.t[data-i="' + p.i + '"]').forEach(el => {
     el.classList.toggle("sel", sel.has(p.f)); el.classList.toggle("fin", fin.has(p.f)); el.classList.toggle("rej", rej.has(p.f));
-    const s = el.querySelector(".star"); if (s) { s.setAttribute("aria-pressed", sel.has(p.f)); s.title = starTitle(p); s.setAttribute("aria-label", s.title); }
+    const s = el.querySelector(".star"); if (s) { s.setAttribute("aria-pressed", sel.has(p.f)); s.title = starTitle(p); }
     const d = el.querySelector(".door"); if (d) d.setAttribute("aria-pressed", fin.has(p.f));
     el.setAttribute("aria-label", tileLabel(p));
   });
@@ -210,7 +211,7 @@ function moveGc(dx, dy) {
       if (best) gc = P[+best.el.dataset.i];
     }
   }
-  markGc(true); scrollToFile(gc.f, true);
+  const a = document.activeElement; markGc(a === document.body || $("main").contains(a)); scrollToFile(gc.f, true);
 }
 function nextUnseen() {
   const from = cur || gc, start = from && vis.includes(from) ? vis.indexOf(from) + 1 : 0;

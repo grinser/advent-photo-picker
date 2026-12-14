@@ -50,7 +50,7 @@ def test_large_view_takes_and_returns_focus(picker):
     for _ in range(40):  # Tab stays inside the dialog
         page.keyboard.press("Tab")
         assert page.evaluate("() => document.getElementById('lb').contains(document.activeElement)"), focused(picker)
-    page.evaluate("() => document.getElementById('lDoor').hidden || document.getElementById('lCrop').focus()")
+    page.focus("#lCrop")
     page.keyboard.press("Escape")  # also from a select
     expect(page.locator("#lb")).to_be_hidden()
     assert focused(picker) == tile
@@ -86,5 +86,53 @@ def test_menus_and_toast_are_announced(picker):
     expect(page.locator("#bFilter")).to_have_attribute("aria-expanded", "false")
     page.click("#bFilter")
     expect(page.locator("#bFilter")).to_have_attribute("aria-expanded", "true")
-    expect(page.locator("#toast")).to_have_attribute("aria-live", "polite")
+    page.keyboard.press("Escape")
+    expect(page.locator("#bFilter")).to_have_attribute("aria-expanded", "false")
+    page.evaluate("() => toast('Hallo')")
+    expect(page.locator("#live")).to_have_text("Hallo")  # a live region that stays in the page
+    expect(page.locator("#live")).to_have_attribute("aria-live", "polite")
     expect(page.locator("#bGear")).to_have_attribute("aria-label", re.compile("."))
+
+
+def test_focus_moves_on_when_its_tile_goes(picker):
+    picker.open()
+    page = picker.page
+    page.keyboard.press("3")  # doors view
+    page.evaluate("() => { gc = vis.find(p => fin.has(p.f) && p.f !== cover); markGc(true); }")
+    gone = focused(picker)
+    page.keyboard.press(" ")  # off the shortlist, so it leaves the doors view
+    now = focused(picker)
+    assert now.startswith("tile:") and now != gone
+
+
+def test_arrows_do_not_take_focus_from_the_header(picker):
+    picker.open()
+    page = picker.page
+    page.focus("#bOnly")
+    page.keyboard.press("ArrowDown")
+    assert focused(picker) == "bOnly"
+
+
+def test_people_cards_can_be_marked_by_keyboard(picker):
+    picker.open()
+    page = picker.page
+    page.focus("#pvBtn")
+    page.keyboard.press("Enter")
+    expect(page.locator("#pv")).to_be_visible()
+    mark = page.locator("#pvlist button[aria-pressed]").first
+    mark.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator("#pvlist button[aria-pressed]").first).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate("() => document.activeElement.getAttribute('aria-pressed')") == "true"  # focus stays on the button
+    page.keyboard.press("Escape")
+    assert focused(picker) == "pvBtn"
+
+
+def test_large_view_tabs_report_their_state(picker):
+    picker.open()
+    page = picker.page
+    page.evaluate("() => openLb(vis[0])")
+    expect(page.locator('#tabs [data-tab="n"]')).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("2")
+    expect(page.locator('#tabs [data-tab="m"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator('#tabs [data-tab="n"]')).to_have_attribute("aria-pressed", "false")
