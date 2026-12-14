@@ -22,9 +22,14 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   swap their places, and a preview shows which numbers change. In the large view you can fix a door to a number.
   All other doors keep filling the free numbers by date, "Order by date again" undoes it, and the export uses these
   numbers.
+- You can set the tile size in the gallery: a slider in the bar at the bottom, or the keys + and − (0 goes back to
+  the default). There are five steps, the number of columns follows the window width, and the photo you were looking
+  at stays in place. Large tiles load the sharper preview instead of the small thumbnail.
 
 ### Changed
 
+- The status line at the bottom stays visible and shows only how many photos are shown and seen. The other numbers
+  appear when you point at it, or tap it.
 - Picks are saved in a new format. Stars, rejects, seen photos, people and places form one pool for every project; the
   doors, the cover, door numbers and crops belong to the Advent calendar project. This prepares a wall calendar next to
   the Advent calendar. The first save copies your picks over and leaves the old entry untouched as a backup, so an
