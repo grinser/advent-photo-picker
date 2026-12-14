@@ -142,14 +142,16 @@ function renderPages() {
     const fk = pg.slots.slice(0, pg.n).findIndex(s => !s), fr = fk >= 0 ? LAYOUTS[pg.lay].r[fk] : null;
     /* passt zum nächsten freien Rahmen: gleiche Form (hoch/quer) vor, knappe Auflösung nach hinten */
     const fit = p => !fr || !p.w ? 0 : (rectAR(fr) > 1.1 ? (p.w > p.h ? 0.6 : 0) : rectAR(fr) < 0.9 ? (p.w < p.h ? 0.6 : 0) : 0) - (dpiLevel(slotDpi(p, fr)) === 0 ? 1 : 0);
-    const sug = pool.filter(p => pg.m === 0 || photoMonth(p) === pg.m).map((p, i) => [p, i]).sort((a, b) => fit(b[0]) - fit(a[0]) || a[1] - b[1]).slice(0, 12).map(a => a[0]);
+    /* Nachbarmonate (±1, Dezember neben Jänner) kommen mit, rücken aber hinter gleich gute Fotos des Seitenmonats */
+    const nb = p => pg.m === 0 || photoMonth(p) === pg.m ? 0 : 1;
+    const sug = pool.filter(p => pg.m === 0 || [0, 1, 11].includes((photoMonth(p) - pg.m + 12) % 12)).map((p, i) => [p, i]).sort((a, b) => (fit(b[0]) - 0.7 * nb(b[0])) - (fit(a[0]) - 0.7 * nb(a[0])) || a[1] - b[1]).slice(0, 12).map(a => a[0]);
     h += '<section class="pg" data-pg="' + pg.m + '"><div class="pgh"><b>' + esc(pageName(pg.m)) + '</b><span class="n">' + used + "/" + pg.n + '</span><select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' +
       Object.keys(LAYOUTS).filter(id => layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select></div>" +
       '<div class="sheet">' + pg.slots.slice(0, pg.n).map((s, k) => slotHtml(pg, k)).join("") + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
     const over = pg.slots.map((s, k) => k >= pg.n && s ? k : -1).filter(k => k >= 0);
     if (over.length) h += '<div class="over"><span class="hint">' + L("Passt nicht ins Layout:", "Doesn't fit the layout:") + "</span>" + over.map(k => slotHtml(pg, k)).join("") + "</div>";
-    h += '<div class="sug">' + (sug.length ? sug.map(p => '<button class="sg" data-sug="' + p.i + '" data-to="' + pg.m + '" title="' + esc(fmt(p)) + L(" · auf diese Seite legen", " · put on this page") + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (advLabel(p) ? '<span class="adv">' + esc(advLabel(p)) + "</span>" : "") + "</button>").join("")
-      : '<span class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat in der Vorauswahl.", "No free photos from this month on the shortlist.")) + "</span>") + "</div></section>";
+    h += '<div class="sug">' + (sug.length ? sug.map(p => '<button class="sg" data-sug="' + p.i + '" data-to="' + pg.m + '" title="' + esc(fmt(p)) + L(" · auf diese Seite legen", " · put on this page") + '"><img loading="lazy" src="' + url("thumbs", p) + '" alt="">' + (nb(p) ? '<span class="nbm">' + esc(pageShort(photoMonth(p))) + "</span>" : "") + (advLabel(p) ? '<span class="adv">' + esc(advLabel(p)) + "</span>" : "") + "</button>").join("")
+      : '<span class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</span>") + "</div></section>";
   });
   return h + "</div>";
 }

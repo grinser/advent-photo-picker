@@ -178,3 +178,16 @@ def test_old_and_broken_layout_entries_are_repaired_without_losing_photos(picker
     assert got[0] == "m3" and got[6] == "m4" and got[7] == "m1"
     assert [s["f"] for s in picker.page.evaluate("() => wp().pages[0].slots") if s] == f
     assert picker.page.locator('.pg[data-pg="0"] select').input_value() == "m3"
+
+
+def test_neighbour_months_are_suggested_after_the_page_month(picker):
+    to_wall(picker)
+    picker.page.click("#bFin")
+    res = picker.page.evaluate("""() => [...document.querySelectorAll('.pg')].filter(s => +s.dataset.pg > 0).map(s => {
+      const m = +s.dataset.pg, ms = [...s.querySelectorAll('.sg')].map(b => photoMonth(P[+b.dataset.sug]));
+      return {m, ms, badges: s.querySelectorAll('.sg .nbm').length}; })""")
+    for r in res:
+        m = r["m"]
+        assert all((x - m) % 12 in (0, 1, 11) for x in r["ms"])
+        assert r["badges"] == sum(1 for x in r["ms"] if x != m)
+    assert any(r["badges"] for r in res), "demo should have at least one neighbour suggestion"
