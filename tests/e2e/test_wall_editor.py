@@ -129,8 +129,9 @@ def test_crop_in_the_frame_pans_zooms_warns_and_survives_reload(picker):
     assert pages(picker)[4]["slots"][0] == s
     go_page(picker, 4)
     picker.page.evaluate("() => wSetK(0)")
-    picker.page.click('.ftb [data-wz="0"]')
-    assert pages(picker)[4]["slots"][0] == {"f": low}
+    picker.page.click('.ftb [data-wz="0"]')                  # reset: back to the faces (or the middle), zoom 1
+    fp = picker.page.evaluate("f => facePos(byName.get(f), LAYOUTS.m1.r[0])", low)
+    assert pages(picker)[4]["slots"][0] == {"f": low, **(fp or {})}
     picker.page.click(".ftb [data-unslot]")
     assert slots(picker, 4)[0] is None
 
@@ -146,8 +147,9 @@ def test_wheel_scrolls_the_page_until_the_frame_is_clicked(picker):
     picker.page.mouse.wheel(0, -200)
     picker.page.wait_for_timeout(300)
     assert "z" not in pages(picker)[4]["slots"][0]
+    before = pages(picker)[4]["slots"][0]
     fr.click()                                                 # a click without moving stores no crop
-    assert set(pages(picker)[4]["slots"][0]) == {"f"}
+    assert pages(picker)[4]["slots"][0] == before
     picker.page.mouse.wheel(0, -200)
     picker.page.wait_for_function("() => wp().pages[4].slots[0].z > 1.2")
 
@@ -164,3 +166,20 @@ def test_varied_layouts_never_repeat_and_keep_pages_with_photos(picker):
     assert all(lays[m] != lays[m + 1] for m in range(1, 12)), lays
     assert len(set(lays[1:])) >= 4
     assert picker.raw()["active"] == WID
+
+
+def test_wide_group_photos_rank_lower_for_narrow_frames_and_sit_on_the_faces(picker):
+    to_wall(picker)
+    go_page(picker, 0)                                        # cover: one tall frame
+    r = picker.page.evaluate("() => LAYOUTS[wp().pages[0].lay].r[0]")
+    f = picker.page.evaluate("r => vis.find(p => p.w > p.h && facesFit(p, r)).f", r)
+    i0 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
+    # the same photo with faces across almost the whole width: they can't all fit the tall frame
+    picker.page.evaluate("f => { byName.get(f).fb = [0.05, 0.3, 0.95, 0.6]; WE.alt = 0; render(); }", f)
+    i1 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
+    assert i1 > i0
+    assert picker.page.locator(f'.wc[data-wc="{picker.page.evaluate("f => byName.get(f).i", f)}"] .cut').count() == 1
+    # faces on the left edge: the crop starts at the left when the photo is placed
+    picker.page.evaluate("f => { byName.get(f).fb = [0.0, 0.3, 0.2, 0.5]; wallPut(byName.get(f), 0, 0); }", f)
+    s = pages(picker)[0]["slots"][0]
+    assert s["f"] == f and s["x"] == 0

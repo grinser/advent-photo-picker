@@ -184,6 +184,9 @@ for (yy, mm) in months:
             photos.append({"f": f, "t": t, "g": g, "m": m, "p": -1 if kind == "shot" else (place if len(who) != 1 else [place, 0][idx % 2]), "s": 0 if kind == "shot" else (22 if kind == "blur" else scores[v]),
                            "fl": fl, "pe": sorted(who), "nf": len(who), "na": len(who), "w": W * 2.52 // 1, "h": H * 2.52 // 1, "lk": [sum(look), len(who)]})
             photos[-1]["w"], photos[-1]["h"] = (3024, 4032) if H > W else (4032, 3024)
+            if faces:   # area of all faces, as build.py writes it: [left, top, right, bottom] as fractions
+                photos[-1]["fb"] = [round(max(0, min(x - r for _, x, y, r in faces) / W), 3), round(max(0, min(y - r for _, x, y, r in faces) / H), 3),
+                                    round(min(1, max(x + r for _, x, y, r in faces) / W), 3), round(min(1, max(y + r for _, x, y, r in faces) / H), 3)]
             if kind == "shot" or idx % 9 == 4:   # screenshots and some old-camera photos: low resolution for the print-quality marks
                 photos[-1]["w"], photos[-1]["h"] = (768, 1024) if H > W else (1024, 768)
 photos.sort(key=lambda p: p["t"])

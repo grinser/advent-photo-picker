@@ -28,6 +28,18 @@ const ICON = {  /* eigene SVG-Symbole: sehen überall gleich aus, kein Emoji */
   del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
 };
 
+/* Gesichter: fb = Bereich aller deutlichen Gesichter [links, oben, rechts, unten] als Anteile des Fotos (build.py).
+   Der Rahmen zeigt bei Zoom 1 den Anteil cw × ch des Fotos. Passen nicht alle Gesichter hinein, rückt das Foto in den
+   Vorschlägen nach hinten; gelegt wird es so, dass die Gesichter in der Mitte des Ausschnitts liegen. */
+const visFrac = (p, r) => { const a = rectAR(r), b = p.w / p.h; return b > a ? [a / b, 1] : [1, b / a]; };
+const facesFit = (p, r) => { if (!p.fb || !hasSize(p)) return true; const [cw, ch] = visFrac(p, r); return p.fb[2] - p.fb[0] <= cw + 0.01 && p.fb[3] - p.fb[1] <= ch + 0.01; };
+function facePos(p, r) {
+  if (!p.fb || !hasSize(p)) return null; const [cw, ch] = visFrac(p, r);
+  const ax = (c, f) => f >= 0.999 ? 50 : Math.round(Math.max(0, Math.min(1, (c - f / 2) / (1 - f))) * 100);
+  const o = {x: ax((p.fb[0] + p.fb[2]) / 2, cw), y: ax((p.fb[1] + p.fb[3]) / 2, ch)}; return o.x === 50 && o.y === 50 ? null : o;
+}
+/* neuer Platz: Ausschnitt auf die Gesichter (nur gespeichert, wenn er von der Mitte abweicht) */
+const newSlot = (p, r) => Object.assign({f: p.f}, r && facePos(p, r) || {});
 function placedSet(w) { const s = new Set(); w.pages.forEach(pg => pg.slots.forEach(x => x && s.add(x.f))); return s; }
 /* Kandidaten für einen Rahmen: freie Fotos der Vorauswahl (ohne Advent), Monat ±1; passende Form vor, Nachbarmonat und
    zu kleine Auflösung nach hinten, sonst die empfohlene Reihenfolge */
@@ -35,7 +47,7 @@ function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
   return [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
-    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0)])
+    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 1.2)])
     .sort((a, b) => b[1] - a[1] || a[0].t - b[0].t).map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
@@ -56,7 +68,7 @@ function wallPut(p, m, k) {
   const w = wp(); if (!w || !p) return; const pg = w.pages[m]; if (k < 0 || k >= pg.n) return;
   const at = wallWhere(p.f); if (at) w.pages[at.m].slots[at.k] = null;
   const old = pg.slots[k] && pg.slots[k].f !== p.f && byName.get(pg.slots[k].f);
-  pg.slots[k] = {f: p.f}; sel.add(p.f); rej.delete(p.f);
+  pg.slots[k] = newSlot(p, LAYOUTS[pg.lay].r[k]); sel.add(p.f); rej.delete(p.f);
   Object.keys(WE.ghost).forEach(x => WE.ghost[x].forEach((f, j) => { if (f === p.f) WE.ghost[x][j] = null; }));
   if (at && at.m !== m) toast(L("Von " + pageName(at.m) + " hierher verschoben.", "Moved here from " + pageName(at.m) + "."));
   else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
@@ -67,7 +79,7 @@ function wallPut(p, m, k) {
 function acceptGhost(m, k) { const w = wp(), f = w && (WE.ghost[m] || [])[k]; if (f) wallPut(byName.get(f), m, k); }
 function acceptPage(m) {
   const w = wp(); if (!w) return; const pg = w.pages[m], g = ghostsOf(w, pg); let n = 0;
-  for (let k = 0; k < pg.n; k++) if (!pg.slots[k] && g[k]) { pg.slots[k] = {f: g[k]}; sel.add(g[k]); rej.delete(g[k]); g[k] = null; n++; }
+  for (let k = 0; k < pg.n; k++) if (!pg.slots[k] && g[k]) { pg.slots[k] = newSlot(byName.get(g[k]), LAYOUTS[pg.lay].r[k]); sel.add(g[k]); rej.delete(g[k]); g[k] = null; n++; }
   if (!n) return; WE.alt = 0; const nx = firstEmpty(pg, 0); if (nx >= 0) WE.k = nx; wallChanged(); toast(L("Seite übernommen.", "Page accepted."));
 }
 /* Tauschen innerhalb der Seite, auch mit einem Vorschlag: was übrig bleibt, wird wieder Vorschlag */
@@ -111,7 +123,7 @@ function frameHtml(w, pg, k, g) {
   const cls = "fr" + (s ? (p ? "" : " gone") : p ? " ghost" : " empty") + (tgt ? " tgt" : "") + (crop ? " crop" : "");
   let h = '<div class="' + cls + '" data-k="' + k + '" style="' + pos + '" title="' + esc(tip + (crop ? L(" · Foto ziehen verschiebt, Mausrad oder zwei Finger zoomen", " · drag the photo to move it, wheel or two fingers to zoom") : p ? L(" · ziehen zum Tauschen", " · drag to swap") : "")) + '"' + (p && !crop ? ' draggable="true"' : "") + ">";
   if (s && !p) h += '<span class="gtxt">' + L("nicht in diesem Fotostand", "not in this photo set") + "</span>";
-  if (p) h += '<img src="' + url("prev", p) + '" alt=""' + (s ? imgStyle(s) : "") + ">";
+  if (p) h += '<img src="' + url("prev", p) + '" alt=""' + imgStyle(s || facePos(p, r)) + ">";
   if (p && s) { h += qualHtml(p, r, s); const a = advLabel(p); if (a) h += '<span class="adv">' + esc(a) + "</span>"; }
   if (p && !s) h += '<span class="gl">' + L("Vorschlag", "Suggestion") + "</span>";
   if (!f) h += '<span class="plus">+</span>';
@@ -132,13 +144,14 @@ function zoomLine(pg) {
   return L("Ziehen verschiebt · ", "Drag to move · ") + ICON.out + ICON.in + L(" oder Mausrad zoomt", " or wheel to zoom") + ' · <b id="wzl">' + Math.round(slotZ(s) * 100) + ' %</b><span id="wzd">' + (d ? " · " + d + " dpi" + (lv === 2 ? "" : lv ? L(" ▲ knapp", " ▲ low") : L(" ⚠ zu niedrig", " ⚠ too low")) : "") + "</span>";
 }
 /* sichtbarer Ausschnitt in der Kachel: was außerhalb der Rahmenform liegt, ist abgedunkelt */
-function cropBox(p, r) { if (!hasSize(p)) return ""; const a = rectAR(r), b = p.w / p.h; let cw = 1, ch = 1; if (b > a) cw = a / b; else ch = b / a; if (cw > 0.97 && ch > 0.97) return ""; return '<span class="crop" style="left:' + (1 - cw) * 50 + "%;top:" + (1 - ch) * 50 + "%;width:" + cw * 100 + "%;height:" + ch * 100 + '%"></span>'; }
+function cropBox(p, r) { if (!hasSize(p)) return ""; const [cw, ch] = visFrac(p, r); if (cw > 0.97 && ch > 0.97) return ""; const fp = facePos(p, r) || {x: 50, y: 50};
+  return '<span class="crop" style="left:' + (1 - cw) * fp.x + "%;top:" + (1 - ch) * fp.y + "%;width:" + cw * 100 + "%;height:" + ch * 100 + '%"></span>'; }
 function candHtml(p, pg, r, i, ghostF) {
   const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt && !(pg.slots[WE.k] && !WE.moved);  /* belegter Rahmen: erst nach Pfeiltaste markiert */
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
   return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + '">' +
-    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
+    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
   return '<span class="sheet mini">' + LAYOUTS[pg.lay].r.map((r, k) => { const s = pg.slots[k], p = s && byName.get(s.f);
@@ -199,7 +212,7 @@ function wallClick(e) {
   if (q("data-wacc")) { acceptPage(WE.m); return true; }
   if (q("data-wre")) { refill(w, WE.m); WE.alt = -1; render(); toast(L("Leere Rahmen neu vorgefüllt.", "Empty frames filled again.")); return true; }
   if (q("data-unslot")) { const [m, k] = q("data-unslot").dataset.unslot.split(":").map(Number); WE.alt = -1; wallRemove(m, k); return true; }
-  if (q("data-wz")) { const s = w.pages[WE.m].slots[WE.k], z = +q("data-wz").dataset.wz; if (!s) return true; if (z) { s.z = slotZ(s) + z * 0.1; s.x = cx(s); s.y = cy(s); clampS(s); } else { delete s.x; delete s.y; delete s.z; } wallChanged(); return true; }
+  if (q("data-wz")) { const s = w.pages[WE.m].slots[WE.k], z = +q("data-wz").dataset.wz; if (!s) return true; if (z) { s.z = slotZ(s) + z * 0.1; s.x = cx(s); s.y = cy(s); clampS(s); } else { delete s.x; delete s.y; delete s.z; const p = byName.get(s.f), fp = p && facePos(p, LAYOUTS[w.pages[WE.m].lay].r[WE.k]); if (fp) Object.assign(s, fp); } wallChanged(); return true; }
   if (q("data-wc")) { wallPut(P[+q("data-wc").dataset.wc], WE.m, WE.k); return true; }
   const fr = e.target.closest(".sheet.big .fr");
   if (fr) { const k = +fr.dataset.k, pg = w.pages[WE.m]; if (fr.classList.contains("crop")) { WE.armed = true; return true; } if (k === WE.k && !pg.slots[k] && ghostsOf(w, pg)[k]) { acceptGhost(WE.m, k); return true; } wSetK(k, true); return true; }

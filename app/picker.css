@@ -256,6 +256,7 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 .wc .crop{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5);outline:1px dashed rgba(255,255,255,.8);pointer-events:none}
 .wc .ok{position:absolute;left:6px;top:6px;background:var(--tx);color:var(--bg);border-radius:6px;font-size:12px;font-weight:700;padding:1px 7px}
 .wc .nbm{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;font-size:11px;padding:1px 6px}
+.wc .cut{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;font-size:11px;padding:1px 6px}
 .wc .qb{position:absolute;right:6px;bottom:6px;border-radius:6px;font:700 12px system-ui;padding:2px 7px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 /* alle Seiten */
 .wov{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}

@@ -30,6 +30,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   puts the marked one into the frame (a placed photo only after you moved the mark), F in the large view too, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
   pages. Drag a photo onto a frame, or a frame onto another to swap them. "Vary layouts" gives empty pages layouts that
   fit the portrait and landscape photos of their month, never the same one twice in a row.
+- Faces in the frame: `build.py` writes the area of all clear faces into `data.js` (run it again, no need for
+  `process.py`). A wide group photo whose faces don't all fit a narrow frame moves back in the suggestions and shows
+  "✂ faces"; a placed photo starts with its faces in the middle of the frame.
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
   prints just enough an orange bar.
