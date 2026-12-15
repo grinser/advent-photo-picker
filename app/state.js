@@ -55,8 +55,81 @@ const lockedMsg = () => L("Die gespeicherte Auswahl stammt aus einer neueren Ver
 let saveWarned = false;
 function save() {
   if (LOCKED) { if (!saveWarned) { saveWarned = true; toast(lockedMsg(), 8000, "bad"); } return; }
-  try { V2 = toV2(state(), V2); localStorage.setItem(KEY2, JSON.stringify(V2)); }
+  try { V2 = toV2(state(), V2); localStorage.setItem(KEY2, JSON.stringify(V2)); track(); }
   catch (e) { if (!saveWarned) { saveWarned = true; toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000, "bad"); } }
+}
+
+/* ---------- Rückgängig / Wiederholen ----------
+   Jede Änderung geht durch save(). Danach liegt der gespeicherte Stand als Momentaufnahme bereit; ändert er sich, wandert
+   der vorige auf den Rückgängig-Stapel. Rückgängig spielt ihn zurück, so sind alle Projekte und Aktionen dabei, ohne dass
+   jede Aktion einen Gegenbefehl braucht. Was nur die Ansicht betrifft (gesehen, zuletzt angesehen, Design, Zuschnitt-Art,
+   gewähltes Projekt), zählt nicht. Der Stapel gilt nur bis zum Neuladen; gespeichert ist ohnehin alles. */
+const UNDO_MAX = 100;
+let undoSt = [], redoSt = [], snapNow = null, seenMark = null;
+/* Ein Stapeleintrag ist {s: Momentaufnahme, v: gesehen/zuletzt}; v gibt es nur, wenn der Schritt auch "gesehen" ersetzt hat
+   (Sicherungsdatei laden), sonst bleibt beim Zurückspielen der aktuelle Stand von "gesehen". */
+const markSeen = () => { seenMark = {seen: [...seen], last: lastSeen}; };
+function snapOf(v) {
+  const c = Object.assign({}, v); delete c.ui; delete c.active;
+  if (c.pool) { c.pool = Object.assign({}, c.pool); delete c.pool.seen; delete c.pool.last; }
+  return JSON.stringify(c);
+}
+function track() {
+  const s = snapOf(V2); if (s === snapNow) return;
+  if (snapNow !== null) { undoSt.push({s: snapNow, v: seenMark}); if (undoSt.length > UNDO_MAX) undoSt.shift(); redoSt = []; }
+  seenMark = null; snapNow = s; undoUi();
+}
+/* Was zwischen zwei Momentaufnahmen anders ist, in Worten für den Hinweis */
+function snapDiff(a, b) {
+  const x = JSON.parse(a), y = JSON.parse(b), same = (f, g) => JSON.stringify(f) === JSON.stringify(g), o = v => v || {};
+  const xa = o(o(x.projects)[PROJ]), ya = o(o(y.projects)[PROJ]), t = [];
+  if (!same(o(x.pool).sel, o(y.pool).sel)) t.push(L("Vorauswahl", "shortlist"));
+  if (!same(o(x.pool).rej, o(y.pool).rej)) t.push(L("Ablehnen", "reject"));
+  if (!same(xa.fin, ya.fin)) t.push(L("Türchen", "doors"));
+  if (!same(xa.cover, ya.cover)) t.push(L("Titelbild", "cover"));
+  if (!same(xa.pin, ya.pin)) t.push(L("Türchennummer", "door number"));
+  if (!same(xa.cp, ya.cp)) t.push(L("Ausschnitt", "crop"));
+  if (!same(x.people, y.people)) t.push(L("Personen", "people"));
+  if (!same(x.places, y.places)) t.push(L("Orte", "places"));
+  const xo = Object.assign({}, o(x.projects)), yo = Object.assign({}, o(y.projects)); delete xo[PROJ]; delete yo[PROJ];
+  if (!same(xo, yo)) t.push(L("Wandkalender", "wall calendar"));
+  return t.join(", ");
+}
+const restoreHooks = [];  /* weitere Teile (etwa der Wandkalender) leeren hier ihre Zwischenstände */
+function restoreSnap(s, v) {
+  const j = JSON.parse(s);
+  if (v) { seen = new Set(v.seen); lastSeen = v.last; }
+  j.pool = Object.assign({}, j.pool, {seen: [...seen], last: lastSeen});
+  if (V2 && V2.ui) j.ui = V2.ui; if (V2 && typeof V2.active === "string") j.active = V2.active;
+  V2 = j; const f = fromV2(j);
+  keep = keepOf(f); sel = new Set(arr(f.sel).filter(x => byName.has(x))); rej = new Set(arr(f.rej).filter(x => byName.has(x)));
+  fin = new Set(arr(f.fin).filter(x => sel.has(x))); cover = covers(f).find(x => byName.has(x)) || "";
+  S.names = f.names || {}; S.merge = f.merge || {}; S.hide = f.hide || []; if (f.pl) S.pl = f.pl; S.cp = cleanCp(f.cp); S.pin = cleanPin(f.pin);
+  restoreHooks.forEach(h => h());
+  try { localStorage.setItem(KEY2, JSON.stringify(V2)); } catch (e) { toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000, "bad"); }
+  snapNow = snapOf(V2);
+  applyMerge(); applyPlaces(); render();
+  if (cur) { lbInfo(); lbStrip(); }
+  if (!$("ex").hidden) openEx();
+  if (!$("pv").hidden) renderPv(); if (!$("plv").hidden) renderPlv();
+  undoUi();
+}
+function undo() {
+  if (LOCKED || !undoSt.length) { toast(L("Nichts zum Rückgängigmachen.", "Nothing to undo.")); return; }
+  const to = undoSt.pop(), what = snapDiff(to.s, snapNow); redoSt.push({s: snapNow, v: to.v && {seen: [...seen], last: lastSeen}}); restoreSnap(to.s, to.v);
+  toast(L("Rückgängig: ", "Undone: ") + (what || L("Änderung", "change")));
+}
+function redo() {
+  if (LOCKED || !redoSt.length) { toast(L("Nichts zum Wiederholen.", "Nothing to redo.")); return; }
+  const to = redoSt.pop(), what = snapDiff(snapNow, to.s); undoSt.push({s: snapNow, v: to.v && {seen: [...seen], last: lastSeen}}); restoreSnap(to.s, to.v);
+  toast(L("Wiederholt: ", "Redone: ") + (what || L("Änderung", "change")));
+}
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+function undoUi() {
+  const u = $("bUndo"), r = $("bRedo"); if (!u) return;
+  u.setAttribute("aria-disabled", !undoSt.length); r.setAttribute("aria-disabled", !redoSt.length);  /* nicht disabled: sonst fällt der Fokus aus dem Knopf */
+  u.title = L("Rückgängig", "Undo") + " (" + (MAC ? "⌘Z" : L("Strg+Z", "Ctrl+Z")) + ")";
+  r.title = L("Wiederholen", "Redo") + " (" + (MAC ? "⇧⌘Z" : L("Strg+Y", "Ctrl+Y")) + ")";
 }
 
 /* ---------- Personen: Zusammenlegen ---------- */

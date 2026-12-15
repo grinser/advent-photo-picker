@@ -354,3 +354,5 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 #cal.wall .bg{grid-template-columns:repeat(13,1fr)}
 @media (max-width:800px){ #sProj{max-width:7.5em;padding:4px 6px} }
 #hrow h1{font-size:0;margin:0;gap:0}  /* die Projektwahl daneben nennt schon den Namen; das Logo bleibt */
+#undoBox{flex:none;display:flex;gap:2px}
+#undoBox button{font-size:17px;color:var(--tx)} #undoBox button[aria-disabled=true]{opacity:.35;cursor:default}

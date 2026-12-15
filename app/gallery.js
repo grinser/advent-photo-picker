@@ -317,7 +317,7 @@ let tileRT = 0; window.addEventListener("resize", () => { clearTimeout(tileRT); 
 
 /* Handy: keine Fußleiste. Die Kachelgröße ändern zwei Finger (auseinander = größer), Regler und Zahlen stehen im ⚙-Menü. */
 const phone = matchMedia("(max-width: 800px)");
-function placeFoot() { if (phone.matches) { $("gpFoot").prepend($("stat")); $("gpFoot").append($("tsz")); } else $("foot").append($("stat"), $("tsz")); $("gpFoot").hidden = !phone.matches; showTileStep(); }
+function placeFoot() { if (phone.matches) { $("gpFoot").prepend($("stat"), $("undoBox")); $("gpFoot").append($("tsz")); } else $("foot").append($("stat"), $("undoBox"), $("tsz")); $("gpFoot").hidden = !phone.matches; showTileStep(); }
 phone.addEventListener("change", placeFoot); placeFoot();
 let pinch = null;
 const fingers = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;

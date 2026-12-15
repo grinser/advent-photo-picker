@@ -15,6 +15,10 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Undo and redo for everything you pick: star, reject, doors, door numbers, cover, crop, names and merged people or
+  places, and a loaded backup. Cmd+Z / Shift+Cmd+Z on a Mac, Ctrl+Z / Ctrl+Y on Windows, or ↶ ↷ in the status bar (Cmd+Y stays the browser history on a Mac). A
+  short hint says what was undone. What you only looked at ("seen", filters, theme) is not undone. The steps last until
+  the page is reloaded; everything is saved anyway.
 - The page works with the keyboard and a screen reader. Tab reaches a "Skip to the photos" button first; the gallery is
   one tab stop, and the arrow keys move the focus with the marker. Star and door are real buttons that say whether
   they are on, and each tile reads its date and state. The large view, export, people and places are dialogs: the
