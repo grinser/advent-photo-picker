@@ -30,8 +30,9 @@ function lbInfo() {
   $("lRej").textContent = isRej ? L("Ablehnung aufheben", "Undo reject") : L("✕ Ablehnen", "✕ Reject");
   if (isWall()) {
     const at = wallWhere(p.f), a = advLabel(p);
-    $("lFin").textContent = at ? L("Von " + pageName(at.m) + " nehmen", "Remove from " + pageName(at.m)) : L("Auf " + pageName(photoMonth(p)) + " legen", "Put on " + pageName(photoMonth(p)));
-    $("lFin").className = isSel && !at ? "pri" : ""; ld.hidden = true; $("lCrop").parentNode.hidden = true;
+    const t = edTarget(), here = t && at && at.m === t.m && at.k === t.k;
+    $("lFin").textContent = t && !here ? L("In Rahmen " + (t.k + 1) + " von " + pageName(t.m) + " legen", "Put in frame " + (t.k + 1) + " of " + pageName(t.m)) : at ? L("Von " + pageName(at.m) + " nehmen", "Remove from " + pageName(at.m)) : L("Auf " + pageName(photoMonth(p)) + " legen", "Put on " + pageName(photoMonth(p)));
+    $("lFin").className = isSel && (!at || (t && !here)) ? "pri" : ""; ld.hidden = true; $("lCrop").parentNode.hidden = true;
     $("lCov").textContent = at && at.m === 0 ? L("Von der Titelseite nehmen", "Remove from the cover page") : L("Auf die Titelseite", "Put on the cover page");
     const lp = $("lPage"); lp.hidden = false; lp.innerHTML = '<option value="">' + L("Andere Seite …", "Other page …") + "</option>" + [...Array(13).keys()].map(m => '<option value="' + m + '">' + esc(pageName(m)) + "</option>").join("");
     if (a) parts.push('<span style="color:var(--ac)">' + L("Im Adventkalender: ", "In the Advent calendar: ") + esc(a.replace("Advent ", "")) + "</span>"), $("lbinfo").innerHTML = parts.join(" · ");

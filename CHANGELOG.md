@@ -27,10 +27,10 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - A page editor for the wall calendar. The Pages tab shows one page large and, next to it, the shortlist for the chosen
   frame, sorted by fit and with the part the frame would show. Empty frames are filled with the best free suggestion
   (pale until you take it): accept the whole page, take one, or pick another photo. Arrow keys walk the photos, Enter
-  puts the marked one into the frame, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
+  puts the marked one into the frame (a placed photo only after you moved the mark), F in the large view too, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
   pages. Drag a photo onto a frame, or a frame onto another to swap them. "Vary layouts" gives empty pages layouts that
   fit the portrait and landscape photos of their month, never the same one twice in a row.
-- Crop on the page: in the chosen frame, drag the photo to move it and use the wheel or two fingers to zoom; a bar under
+- Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
   prints just enough an orange bar.
 - The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses.

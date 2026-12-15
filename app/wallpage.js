@@ -5,7 +5,9 @@
    Mausrad oder zwei Finger zoomen, dazu die Leiste unter dem Rahmen.
    Vorschläge (ghost) gelten nur für diese Sitzung; gespeichert werden nur gelegte Fotos, mit Ausschnitt x, y (Prozent
    wie object-position) und z (Zoom 1–3) im Platz. */
-const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}};
+/* moved: Markierung im Raster seit der Wahl des Rahmens bewegt (erst dann ersetzt Enter ein gelegtes Foto);
+   armed: der Rahmen wurde angeklickt, erst dann zoomt das Mausrad (sonst scrollt es die Seite) */
+const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false};
 const Z_MAX = 3;
 const isQuerR = r => rectAR(r) > 1.1, isHochR = r => rectAR(r) < 0.9;
 const shapeName = r => isQuerR(r) ? L("quer", "landscape") : isHochR(r) ? L("hoch", "portrait") : L("quadratisch", "square");
@@ -16,8 +18,9 @@ const nbOf = (p, m) => m === 0 ? 0 : (photoMonth(p) - m + 12) % 12;
 const slotZ = s => s && s.z >= 1 ? Math.min(s.z, Z_MAX) : 1;
 const effDpi = (p, r, s) => hasSize(p) ? Math.round(slotDpi(p, r) / slotZ(s)) : 0;
 const shapeFit = (p, r) => !hasSize(p) ? 0 : isQuerR(r) ? (p.w > p.h ? 0.6 : 0) : isHochR(r) ? (p.w < p.h ? 0.6 : 0) : 0;
-const imgStyle = s => s && (s.x !== undefined || s.z) ? ' style="object-position:' + (+s.x || 50) + "% " + (s.y === undefined ? 50 : +s.y) + "%;transform:scale(" + slotZ(s) + ");transform-origin:" + (+s.x || 50) + "% " + (s.y === undefined ? 50 : +s.y) + '%"' : "";
-const clampS = s => { s.x = Math.max(0, Math.min(100, +s.x || 0)); s.y = Math.max(0, Math.min(100, +s.y || 0)); s.z = Math.max(1, Math.min(Z_MAX, +s.z || 1)); };
+const cx = s => s.x === undefined || isNaN(+s.x) ? 50 : +s.x, cy = s => s.y === undefined || isNaN(+s.y) ? 50 : +s.y;
+const imgStyle = s => s && (s.x !== undefined || s.y !== undefined || s.z) ? ' style="object-position:' + cx(s) + "% " + cy(s) + "%;transform:scale(" + slotZ(s) + ");transform-origin:" + cx(s) + "% " + cy(s) + '%"' : "";
+const clampS = s => { const r = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, +v || lo)) * 100) / 100; s.x = r(s.x, 0, 100); s.y = r(s.y, 0, 100); s.z = r(s.z, 1, Z_MAX); };
 const ICON = {  /* eigene SVG-Symbole: sehen überall gleich aus, kein Emoji */
   out: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
   in: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>',
@@ -52,11 +55,13 @@ function firstEmpty(pg, from) { for (let i = 0; i < pg.n; i++) { const k = (from
 function wallPut(p, m, k) {
   const w = wp(); if (!w || !p) return; const pg = w.pages[m]; if (k < 0 || k >= pg.n) return;
   const at = wallWhere(p.f); if (at) w.pages[at.m].slots[at.k] = null;
+  const old = pg.slots[k] && pg.slots[k].f !== p.f && byName.get(pg.slots[k].f);
   pg.slots[k] = {f: p.f}; sel.add(p.f); rej.delete(p.f);
   Object.keys(WE.ghost).forEach(x => WE.ghost[x].forEach((f, j) => { if (f === p.f) WE.ghost[x][j] = null; }));
   if (at && at.m !== m) toast(L("Von " + pageName(at.m) + " hierher verschoben.", "Moved here from " + pageName(at.m) + "."));
   else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
-  const nx = firstEmpty(pg, k + 1); if (nx >= 0) WE.k = nx; WE.alt = 0;
+  else if (old) toast(L("Foto im Rahmen " + (k + 1) + " ersetzt.", "Photo in frame " + (k + 1) + " replaced."));
+  const nx = firstEmpty(pg, k + 1); WE.k = nx >= 0 ? nx : k; WE.alt = 0; WE.moved = false; WE.armed = false;
   wallChanged(p);
 }
 function acceptGhost(m, k) { const w = wp(), f = w && (WE.ghost[m] || [])[k]; if (f) wallPut(byName.get(f), m, k); }
@@ -70,7 +75,7 @@ function swapK(m, a, b) {
   const w = wp(); if (!w || a === b) return; const pg = w.pages[m], g = ghostsOf(w, pg);
   [pg.slots[a], pg.slots[b]] = [pg.slots[b], pg.slots[a]]; [g[a], g[b]] = [g[b], g[a]];
   [a, b].forEach(k => { if (pg.slots[k]) g[k] = null; });
-  WE.k = b; wallChanged(); toast(L("Getauscht.", "Swapped."));
+  WE.k = b; WE.moved = false; WE.armed = false; wallChanged(); if (pg.slots[a] || pg.slots[b]) toast(L("Getauscht.", "Swapped."));
 }
 /* Layouts abwechselnd: passend zur Mischung aus Hoch- und Querformaten der freien Fotos des Monats (±1), nie zweimal
    dasselbe hintereinander, oft benutzte seltener. Seiten mit gelegten Fotos behalten ihr Layout. */
@@ -132,7 +137,7 @@ function candHtml(p, pg, r, i, ghostF) {
   const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt;
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
-  return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + '">' +
+  return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + '">' +
     '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
@@ -152,7 +157,8 @@ function renderPages() {
   }
   const pg = w.pages[WE.m]; if (WE.k >= pg.n) WE.k = 0;
   const g = ghostsOf(w, pg), r = LAYOUTS[pg.lay].r[WE.k], s = pg.slots[WE.k];
-  const list = wCands(w, pg, WE.k, g.filter((f, j) => f && j !== WE.k));
+  const skip = g.filter((f, j) => f && j !== WE.k); Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && skip.push(f)); });
+  const list = wCands(w, pg, WE.k, skip);
   const gi = g[WE.k] ? list.findIndex(p => p.f === g[WE.k]) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0)) WE.alt = Math.max(0, gi);
   if (WE.alt >= list.length) WE.alt = Math.max(0, list.length - 1);
   vis = list;
@@ -171,15 +177,15 @@ function renderPages() {
   return title + h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };
-function wGo(m) { const w = wp(); if (!w) return; WE.m = (m + 13) % 13; WE.ov = false; WE.alt = 0; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); render(); window.scrollTo(0, 0); }
-function wSetK(k) { if (k === WE.k) return; WE.k = k; WE.alt = -1; render(); }
+function wGo(m) { const w = wp(); if (!w) return; WE.m = (m + 13) % 13; WE.ov = false; WE.alt = 0; WE.moved = false; WE.armed = false; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); render(); window.scrollTo(0, 0); }
+function wSetK(k, click) { if (k === WE.k) { if (click) WE.armed = true; return; } WE.k = k; WE.alt = -1; WE.moved = false; WE.armed = !!click; render(); }
 /* Markierung im Raster: im leeren Rahmen wandert der Vorschlag mit */
 function wMove(d) {
-  const w = wp(); if (!w || !vis.length) return; WE.alt = Math.max(0, Math.min(vis.length - 1, WE.alt + d));
+  const w = wp(); if (!w || !vis.length) return; WE.alt = Math.max(0, Math.min(vis.length - 1, WE.alt + d)); WE.moved = true;
   const pg = w.pages[WE.m]; if (!pg.slots[WE.k]) ghostsOf(w, pg)[WE.k] = vis[WE.alt].f;
   render(); const el = document.querySelector("#main .wc.cur"); if (el) el.scrollIntoView({block: "nearest"});
 }
-function wEnter() { const w = wp(); if (!w) return; const pg = w.pages[WE.m], g = ghostsOf(w, pg); if (!pg.slots[WE.k] && g[WE.k] && vis[WE.alt] && vis[WE.alt].f === g[WE.k]) { acceptGhost(WE.m, WE.k); return; } if (vis[WE.alt]) wallPut(vis[WE.alt], WE.m, WE.k); }
+function wEnter() { const w = wp(); if (!w) return; const pg = w.pages[WE.m], g = ghostsOf(w, pg); if (!pg.slots[WE.k] && g[WE.k] && vis[WE.alt] && vis[WE.alt].f === g[WE.k]) { acceptGhost(WE.m, WE.k); return; } if (!vis[WE.alt]) return; if (pg.slots[WE.k] && !WE.moved) { toast(L("Rahmen " + (WE.k + 1) + " ist belegt. Wähle mit den Pfeiltasten ein anderes Foto, dann ersetzt Enter es.", "Frame " + (WE.k + 1) + " is taken. Pick another photo with the arrow keys, then Enter replaces it.")); return; } wallPut(vis[WE.alt], WE.m, WE.k); }
 const wCols = () => { const g = document.querySelector("#main .wgrid"); return g ? getComputedStyle(g).gridTemplateColumns.split(" ").length : 1; };
 
 /* Klicks in der Seiten-Ansicht; true, wenn behandelt */
@@ -193,23 +199,24 @@ function wallClick(e) {
   if (q("data-wacc")) { acceptPage(WE.m); return true; }
   if (q("data-wre")) { refill(w, WE.m); WE.alt = -1; render(); toast(L("Leere Rahmen neu vorgefüllt.", "Empty frames filled again.")); return true; }
   if (q("data-unslot")) { const [m, k] = q("data-unslot").dataset.unslot.split(":").map(Number); WE.alt = -1; wallRemove(m, k); return true; }
-  if (q("data-wz")) { const s = w.pages[WE.m].slots[WE.k], z = +q("data-wz").dataset.wz; if (!s) return true; if (z) s.z = slotZ(s) + z * 0.1; else { delete s.x; delete s.y; delete s.z; } if (z) { if (s.x === undefined) s.x = 50; if (s.y === undefined) s.y = 50; clampS(s); } wallChanged(); return true; }
+  if (q("data-wz")) { const s = w.pages[WE.m].slots[WE.k], z = +q("data-wz").dataset.wz; if (!s) return true; if (z) { s.z = slotZ(s) + z * 0.1; s.x = cx(s); s.y = cy(s); clampS(s); } else { delete s.x; delete s.y; delete s.z; } wallChanged(); return true; }
   if (q("data-wc")) { wallPut(P[+q("data-wc").dataset.wc], WE.m, WE.k); return true; }
   const fr = e.target.closest(".sheet.big .fr");
-  if (fr) { const k = +fr.dataset.k, pg = w.pages[WE.m]; if (fr.classList.contains("crop")) return true; if (k === WE.k && !pg.slots[k] && ghostsOf(w, pg)[k]) { acceptGhost(WE.m, k); return true; } wSetK(k); return true; }
+  if (fr) { const k = +fr.dataset.k, pg = w.pages[WE.m]; if (fr.classList.contains("crop")) { WE.armed = true; return true; } if (k === WE.k && !pg.slots[k] && ghostsOf(w, pg)[k]) { acceptGhost(WE.m, k); return true; } wSetK(k, true); return true; }
   return !!q("data-lay");
 }
 function wallKey(e) {
   if (WE.ov) { if (e.key === "Escape") { WE.ov = false; render(); return true; } return false; }
   const w = wp(); if (!w) return false; const pg = w.pages[WE.m];
-  if (e.target.closest && e.target.closest("button") && (e.key === "Enter" || e.key === " ")) return false;  /* Knöpfe behalten ihre Tasten */
+  const t = e.target; if (t !== document.body && !(t.closest && t.closest(".wed"))) return false;  /* Fokus woanders (Kopf, Leiste): dort wirken die Tasten */
+  if (t.closest && t.closest("button") && (e.key === "Enter" || e.key === " ")) return false;  /* Knöpfe behalten ihre Tasten */
   const mv = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -wCols(), ArrowDown: wCols()}[e.key];
   if (mv) { e.preventDefault(); wMove(mv); return true; }
   if (e.key === "PageUp" || e.key === "[") { e.preventDefault(); wGo(WE.m - 1); return true; }
   if (e.key === "PageDown" || e.key === "]") { e.preventDefault(); wGo(WE.m + 1); return true; }
   if (/^[1-4]$/.test(e.key) && +e.key <= pg.n) { wSetK(+e.key - 1); return true; }
   if (e.key === "Enter") { e.preventDefault(); wEnter(); return true; }
-  if (e.key === " ") { e.preventDefault(); const p = vis[WE.alt] || (pg.slots[WE.k] && byName.get(pg.slots[WE.k].f)); if (p) openLb(p); return true; }
+  if (e.key === " ") { e.preventDefault(); const p = (pg.slots[WE.k] && !WE.moved && byName.get(pg.slots[WE.k].f)) || vis[WE.alt]; if (p) openLb(p); return true; }
   if (e.key === "Escape") { WE.ov = true; render(); return true; }
   if (e.key === "Delete" || e.key === "Backspace") { if (pg.slots[WE.k]) { WE.alt = -1; wallRemove(WE.m, WE.k); } return true; }
   if (e.key === "r" || e.key === "R") { wMove(1); return true; }
@@ -226,16 +233,17 @@ function wApply(fr, s) {
 $("main").addEventListener("pointerdown", e => {
   const fr = e.target.closest(".sheet.big .fr.crop"); if (!fr || !isWall() || e.button > 0 || e.target.closest(".gr,.x")) return;
   const s = wp().pages[WE.m].slots[WE.k]; if (!s) return; e.preventDefault(); fr.setPointerCapture(e.pointerId);
-  if (s.x === undefined) s.x = 50; if (s.y === undefined) s.y = 50;
-  wPan = {fr, s, x: e.clientX, y: e.clientY, sx: s.x, sy: s.y, w: fr.clientWidth, h: fr.clientHeight, moved: false};
+  WE.armed = true;
+  wPan = {fr, s, x: e.clientX, y: e.clientY, sx: cx(s), sy: cy(s), w: fr.clientWidth, h: fr.clientHeight, moved: false};
 });
-$("main").addEventListener("pointermove", e => { if (!wPan) return; const s = wPan.s, z = slotZ(s); wPan.moved = true;
+$("main").addEventListener("pointermove", e => { if (!wPan) return; const s = wPan.s, z = slotZ(s);
+  if (!wPan.moved && Math.hypot(e.clientX - wPan.x, e.clientY - wPan.y) < 3) return; wPan.moved = true;
   s.x = wPan.sx - (e.clientX - wPan.x) / wPan.w * 150 / z; s.y = wPan.sy - (e.clientY - wPan.y) / wPan.h * 150 / z; clampS(s); wApply(wPan.fr, s); });
 const wPanEnd = () => { if (!wPan) return; const moved = wPan.moved; wPan = null; if (moved) wallChanged(); };
 $("main").addEventListener("pointerup", wPanEnd); $("main").addEventListener("pointercancel", wPanEnd);
 $("main").addEventListener("wheel", e => {
-  const fr = e.target.closest(".sheet.big .fr.crop"); if (!fr || !isWall()) return; e.preventDefault();
-  const s = wp().pages[WE.m].slots[WE.k]; if (!s) return; if (s.x === undefined) s.x = 50; if (s.y === undefined) s.y = 50;
+  const fr = e.target.closest(".sheet.big .fr.crop"); if (!fr || !isWall() || !(WE.armed || e.ctrlKey)) return; e.preventDefault();  /* Zwei-Finger-Pinch kommt mit ctrlKey */
+  const s = wp().pages[WE.m].slots[WE.k]; if (!s) return; s.x = cx(s); s.y = cy(s);
   s.z = slotZ(s) - e.deltaY * 0.002; clampS(s); wApply(fr, s); clearTimeout(wWheelT); wWheelT = setTimeout(wallChanged, 250);
 }, {passive: false});
 
@@ -251,7 +259,7 @@ function wallDragStart(e) {
   setTimeout(() => { document.body.classList.add("wdnd"); const ml = $("wmode"); if (ml) { ml.textContent = wDragK >= 0 ? L("Auf einen Rahmen loslassen zum Tauschen · Esc bricht ab", "Drop on a frame to swap · Esc cancels") : L("Auf einen Rahmen loslassen · Esc bricht ab", "Drop on a frame · Esc cancels"); ml.classList.add("on"); } }, 0);
   return true;
 }
-function wallDragOver(e) { if (!wDragF && wDragK < 0) return false; const fr = e.target.closest(".sheet.big .fr"); document.querySelectorAll("#main .fr.drop").forEach(x => x.classList.remove("drop")); if (fr) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; fr.classList.add("drop"); fr.dataset.drop = wDragK >= 0 || !fr.classList.contains("empty") ? L("⇄ tauschen", "⇄ swap") : L("↓ hierher", "↓ here"); } return true; }
+function wallDragOver(e) { if (!wDragF && wDragK < 0) return false; const fr = e.target.closest(".sheet.big .fr"); document.querySelectorAll("#main .fr.drop").forEach(x => x.classList.remove("drop")); if (fr) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; fr.classList.add("drop"); fr.dataset.drop = wDragK >= 0 ? L("⇄ tauschen", "⇄ swap") : fr.classList.contains("empty") || fr.classList.contains("ghost") ? L("↓ hierher", "↓ here") : L("↻ ersetzen", "↻ replace"); } return true; }
 function wallDrop(e) {
   if (!wDragF && wDragK < 0) return false; const fr = e.target.closest(".sheet.big .fr"), a = wDragK, p = wDragF; wDragF = null; wDragK = -1; document.body.classList.remove("wdnd");
   if (!fr) { render(); return true; } e.preventDefault(); const k = +fr.dataset.k;

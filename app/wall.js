@@ -87,8 +87,11 @@ function wallPlace(p, m) {
   wallChanged(p);
 }
 function wallRemove(m, k) { const w = wp(); if (!w || !w.pages[m].slots[k]) return; const p = byName.get(w.pages[m].slots[k].f); w.pages[m].slots[k] = null; wallChanged(p); }
-let wallTarget = null;  /* Seite, deren leerer Platz zuletzt angeklickt wurde: F und + legen dorthin statt in den Monat des Fotos */
-function wallToggle(p, m) { const at = wallWhere(p.f); if (at && (m === undefined || at.m === m)) wallRemove(at.m, at.k); else wallPlace(p, m !== undefined ? m : wallTarget !== null ? wallTarget : photoMonth(p)); }
+/* Aus dem Seiten-Editor geöffnet: F legt das Foto in den gewählten Rahmen, sonst auf die Seite seines Monats */
+const edTarget = () => isWall() && F.fin && !WE.ov && WE.m !== null ? {m: WE.m, k: WE.k} : null;
+function wallToggle(p, m) { const at = wallWhere(p.f), t = m === undefined ? edTarget() : null;
+  if (at && (m === undefined || at.m === m) && !(t && (at.m !== t.m || at.k !== t.k))) { wallRemove(at.m, at.k); return; }
+  if (t) wallPut(p, t.m, t.k); else wallPlace(p, m !== undefined ? m : photoMonth(p)); }
 function wallLayout(m, id) {
   const w = wp(); if (!w || !layOk(m, id)) return; const pg = w.pages[m], n = layN(id); pg.lay = id; pg.n = n; delete WE.ghost[m];
   /* zuerst nachrücken: Fotos hinter dem Layout füllen freie Plätze davor */

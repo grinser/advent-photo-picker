@@ -1,4 +1,5 @@
 """Page editor of the wall calendar (app/wallpage.js): suggestions, keys, drag and drop, crop in the frame."""
+from tests.e2e.conftest import DEMO_KEY2
 from tests.e2e.test_wall import WID, advent, frame, go_page, pages, to_wall
 
 
@@ -20,7 +21,7 @@ def test_empty_frames_are_prefilled_and_accepted_as_a_page(picker):
 
 
 def test_keys_walk_the_grid_and_the_suggestion_follows(picker):
-    to_wall(picker)
+    before = to_wall(picker)
     go_page(picker, 4)
     picker.page.evaluate("() => wSetK(0)")
     first = picker.page.evaluate("() => vis[WE.alt].f")
@@ -29,8 +30,8 @@ def test_keys_walk_the_grid_and_the_suggestion_follows(picker):
     assert second != first and picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[0]") == second
     picker.page.keyboard.press("Enter")                       # accept: frame 1 gets it, the next empty frame is chosen
     assert slots(picker, 4)[0] == second and picker.page.evaluate("() => WE.k") == 1
-    picker.page.keyboard.press("2")
-    assert picker.page.evaluate("() => WE.k") == 1
+    picker.page.keyboard.press("3")
+    assert picker.page.evaluate("() => WE.k") == 2
     picker.page.keyboard.press("PageDown")
     assert picker.page.evaluate("() => WE.m") == 5
     picker.page.keyboard.press("]")
@@ -42,6 +43,44 @@ def test_keys_walk_the_grid_and_the_suggestion_follows(picker):
     picker.page.keyboard.press("1")
     picker.page.keyboard.press("Delete")
     assert slots(picker, 4)[0] is None
+    picker.page.focus("#bAll")                                 # focus in the header: Delete and A do nothing here
+    picker.page.keyboard.press("a")
+    picker.page.keyboard.press("Delete")
+    assert slots(picker, 4)[1] == second or slots(picker, 4)[1] is None
+    assert advent(picker) == before
+
+
+def test_enter_never_replaces_a_placed_photo_by_itself(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    n = picker.page.evaluate("() => wp().pages[4].n")
+    picker.page.click("[data-wacc]")
+    full = slots(picker, 4)[:n]
+    assert all(full)
+    for _ in range(3):
+        picker.page.keyboard.press("Enter")
+    assert slots(picker, 4)[:n] == full
+    picker.page.keyboard.press("ArrowRight")                   # moving the mark first makes Enter replace
+    picker.page.keyboard.press("Enter")
+    assert slots(picker, 4)[:n] != full and sum(1 for f in slots(picker, 4)[:n] if f) == n
+
+
+def test_click_a_suggestion_frame_to_take_it_and_f_in_the_large_view(picker):
+    before = to_wall(picker)
+    go_page(picker, 4)
+    g1 = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[1]")
+    frame(picker, 1).click()                                   # choose the frame
+    frame(picker, 1).click()                                   # take its suggestion
+    assert slots(picker, 4)[1] == g1
+    picker.page.evaluate("() => wSetK(2)")
+    f = picker.page.evaluate("() => vis[3].f")
+    picker.page.evaluate("() => { WE.alt = 3; WE.moved = true; }")
+    picker.page.keyboard.press(" ")                            # large view of the marked photo
+    assert picker.page.evaluate("() => cur && cur.f") == f
+    picker.page.keyboard.press("f")                            # F puts it into the chosen frame, not on its own month
+    assert slots(picker, 4)[2] == f
+    picker.page.keyboard.press("Escape")
+    assert advent(picker) == before
 
 
 def test_drag_a_photo_into_a_frame_and_swap_with_the_grip(picker):
@@ -71,13 +110,14 @@ def test_crop_in_the_frame_pans_zooms_warns_and_survives_reload(picker):
     b = fr.bounding_box()
     picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     picker.page.mouse.down()
-    picker.page.mouse.move(b["x"] + b["width"] / 2 - 40, b["y"] + b["height"] / 2 - 30, steps=4)
+    picker.page.mouse.move(b["x"] + b["width"] / 2 + 2 * b["width"], b["y"] + b["height"] / 2 - 30, steps=6)
     picker.page.mouse.up()
     s = pages(picker)[4]["slots"][0]
-    assert s["x"] > 50 and s["y"] > 50 and s.get("z", 1) == 1
+    assert s["x"] == 0 and s["y"] > 50 and s.get("z", 1) == 1     # dragged to the right: the left edge shows
+    assert "object-position:0% " in frame(picker, 0).locator("img").get_attribute("style")
+    picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
     picker.page.mouse.wheel(0, -200)
-    picker.page.wait_for_timeout(400)
-    assert pages(picker)[4]["slots"][0]["z"] > 1.2
+    picker.page.wait_for_function("k => JSON.parse(localStorage.getItem(k)).projects['wall-2027'].pages[4].slots[0].z > 1.2", arg=DEMO_KEY2)
     for _ in range(20):
         picker.page.click('.ftb [data-wz="1"]')
     s = pages(picker)[4]["slots"][0]
@@ -93,6 +133,23 @@ def test_crop_in_the_frame_pans_zooms_warns_and_survives_reload(picker):
     assert pages(picker)[4]["slots"][0] == {"f": low}
     picker.page.click(".ftb [data-unslot]")
     assert slots(picker, 4)[0] is None
+
+
+def test_wheel_scrolls_the_page_until_the_frame_is_clicked(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.click("[data-wacc]")
+    picker.page.evaluate("() => wSetK(0)")
+    fr = frame(picker, 0)
+    b = fr.bounding_box()
+    picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    picker.page.mouse.wheel(0, -200)
+    picker.page.wait_for_timeout(300)
+    assert "z" not in pages(picker)[4]["slots"][0]
+    fr.click()                                                 # a click without moving stores no crop
+    assert set(pages(picker)[4]["slots"][0]) == {"f"}
+    picker.page.mouse.wheel(0, -200)
+    picker.page.wait_for_function("() => wp().pages[4].slots[0].z > 1.2")
 
 
 def test_varied_layouts_never_repeat_and_keep_pages_with_photos(picker):
