@@ -253,6 +253,13 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 .over .ovs img{width:100%;height:100%;object-fit:cover} .over .ovs .x{display:block;width:22px;height:22px;top:2px;right:2px}
 .wacts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;align-items:center} .wacts .hint{flex:1;min-width:14em;margin:0}
 .wrh{display:flex;flex-wrap:wrap;align-items:center;gap:8px} .wrh h3{margin:0;font-size:15px;color:var(--ac);flex:1}
+/* Feld „Regeln“ über dem Raster */
+.wrules{margin:10px 0;max-width:620px;padding:10px 12px;background:var(--pn);border:1px solid var(--ln);border-radius:var(--r-box,14px);display:grid;gap:6px;font-size:13px}
+.wr{display:grid;grid-template-columns:minmax(0,1fr) 120px 2.6em;align-items:center;gap:4px 10px} .wr.off label span{color:var(--mu)}
+.wr label{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer} .wr input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--ac)}
+.wr input[type=range]{width:100%;accent-color:var(--ac)} .wr output{text-align:right;font-variant-numeric:tabular-nums}
+.wr .wrmin,.wr small{grid-column:1/-1;padding-left:26px} .wrmin input{width:4.5em}
+.wracts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,170px),1fr));gap:10px;align-items:start}
 .wc{position:relative;padding:0;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;container-type:inline-size}
 .wc img{width:100%;height:100%;object-fit:cover;display:block}

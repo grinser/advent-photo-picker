@@ -8,7 +8,7 @@ function renderPv() {
     const imgs = e.members.map(q => { let h = ""; for (let k = 0; k < (q.n || 0); k++) h += '<img loading="lazy" src="faces/p' + q.id + "_" + k + '.jpg" alt="">'; return h; }).join("");
     return '<div class="pc' + (pick.has(e.id) ? " pick" : "") + (hid ? " hid" : "") + '" data-pc="' + e.id + '"><div class="row"><input type="text" data-pn="' + e.id + '" placeholder="Person ' + (e.id + 1) + '" value="' + esc(S.names[e.id] || "") + '"><b>' + e.c + L(" Bilder", " photos") + "</b>" +
       (e.members.length > 1 ? '<span class="hint">' + e.members.length + L(" Gruppen zusammengelegt", " groups merged") + '</span><button data-split="' + e.id + '">' + L("Trennen", "Split") + '</button>' : "") +
-      '<button data-hide="' + e.id + '">' + (hid ? L("Einblenden", "Show") : L("Ausblenden", "Hide")) + '</button><button data-show="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
+      '<select data-prole="' + e.id + '" title="' + L("Rolle für die Regeln im Wandkalender", "Role for the wall calendar rules") + '"><option value="">' + L("Rolle –", "Role –") + "</option>" + ROLES.map(([v, t]) => '<option value="' + v + '"' + (S.roles[e.id] === v ? " selected" : "") + ">" + L(t[0], t[1]) + "</option>").join("") + "</select>" + '<button data-hide="' + e.id + '">' + (hid ? L("Einblenden", "Show") : L("Ausblenden", "Hide")) + '</button><button data-show="' + e.id + '">' + L("Bilder zeigen", "Show photos") + '</button></div><div class="fs">' + imgs + "</div></div>";
   }).join("");
 }
 function pvChanged() { save(); applyMerge(); renderPv(); }
@@ -17,9 +17,10 @@ $("pvClose").onclick = closePv;
 $("pvMerge").onclick = () => {
   if (pick.size < 2) { $("pvHint").textContent = L("Markiere zuerst mindestens zwei Karten.", "Mark at least two cards first."); return; }
   const ids = EP.filter(e => pick.has(e.id)).map(e => e.id), target = ids.find(id => S.names[id]) !== undefined ? ids.find(id => S.names[id]) : ids[0];
-  ids.forEach(id => { if (id !== target) { S.merge[id] = target; delete S.names[id]; } });
+  ids.forEach(id => { if (id !== target) { S.merge[id] = target; delete S.names[id]; if (S.roles[id] && !S.roles[target]) S.roles[target] = S.roles[id]; delete S.roles[id]; } });
   pick.clear(); pvChanged();
 };
+document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.prole !== undefined) { const id = +t.dataset.prole; if (t.value) S.roles[id] = t.value; else delete S.roles[id]; WE.ghost = {}; save(); } });
 document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.pn !== undefined) { const id = +t.dataset.pn; if (t.value.trim()) S.names[id] = t.value.trim(); else delete S.names[id]; save(); } });
 
 /* ---------- Orte: umbenennen, zusammenlegen, kleine Orte in "Sonstige". Gespeichert nach Ortsnamen, damit es einen neuen build.py-Lauf übersteht. ---------- */

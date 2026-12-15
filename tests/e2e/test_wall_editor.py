@@ -185,3 +185,67 @@ def test_wide_group_photos_rank_lower_for_narrow_frames_and_sit_on_the_faces(pic
     picker.page.evaluate("f => { byName.get(f).fb = [0.0, 0.3, 0.2, 0.5]; wallPut(byName.get(f), 0, 0); }", f)
     s = pages(picker)[0]["slots"][0]
     assert s["f"] == f and s["x"] == 0
+
+
+def test_roles_are_set_in_the_people_dialog_and_saved(picker):
+    picker.open()
+    ids = picker.page.evaluate("() => EP.map(e => e.id)")
+    picker.page.click("[data-pv]")
+    picker.page.select_option(f'[data-prole="{ids[0]}"]', "kind")
+    picker.page.select_option(f'[data-prole="{ids[1]}"]', "kind")
+    picker.page.select_option(f'[data-prole="{ids[2]}"]', "eltern")
+    picker.page.select_option(f'[data-prole="{ids[2]}"]', "")        # back to no role
+    picker.page.click("#pvClose")
+    want = {str(ids[0]): "kind", str(ids[1]): "kind"}
+    assert picker.raw()["people"]["roles"] == want
+    picker.open()
+    assert picker.page.evaluate("() => S.roles") == want
+    picker.page.evaluate("() => { V2.people.pver = 'other'; localStorage.setItem(KEY2, JSON.stringify(V2)); }")
+    picker.open()                                                     # people computed again: roles go with the names
+    assert picker.page.evaluate("() => S.roles") == {}
+
+
+def test_rules_panel_switches_weights_and_defaults(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.click("[data-wrules]")
+    assert picker.page.locator(".wrules .wr").count() == picker.page.evaluate("() => RULES.length")
+    assert picker.page.locator(".wrules").get_by_text("mindestens zwei Personen").count() == 2   # no roles yet
+    picker.page.uncheck('[data-rule-on="nachbarmonat"]')
+    picker.page.locator('[data-rule-w="eine_szene"]').fill("4.5")
+    picker.page.fill('[data-rule-min="eine_szene"]', "90")
+    picker.page.press('[data-rule-min="eine_szene"]', "Enter")
+    want = {"nachbarmonat": {"an": False}, "eine_szene": {"gewicht": 4.5, "minuten": 90}}
+    assert picker.raw()["ui"]["rules"] == want
+    titles = picker.page.eval_on_selector_all("#main .wc", "els => els.map(e => e.title).join(' ')")
+    assert "Grundwert" in titles and "Monat der Seite" not in titles   # switched off: no longer in any tooltip
+    picker.page.keyboard.press("ArrowRight")                         # a key in the panel does not move the mark
+    picker.page.reload()
+    go_page(picker, 4)
+    assert picker.page.evaluate("() => [ruleOn(RULE('nachbarmonat')), ruleW(RULE('eine_szene')), ruleMin(RULE('eine_szene'))]") == [False, 4.5, 90]
+    picker.page.click("[data-wrules]")
+    picker.page.click("[data-rule-reset]")
+    assert picker.raw()["ui"]["rules"] == {}
+    picker.page.evaluate("() => { S.rules = {druck: {gewicht: -3}, form: {gewicht: 99}, eine_szene: {minuten: 'x'}}; }")
+    assert picker.page.evaluate("() => [ruleW(RULE('druck')), ruleW(RULE('form')), ruleMin(RULE('eine_szene'))]") == [1, 3, 30]
+
+
+def test_rules_balance_children_parents_and_scenes(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    r = picker.page.evaluate("""() => {
+      const kid = (pe, cnt) => balance({pe}, [0, 1], cnt);
+      const P0 = P.find(p => p.pe.length === 0) || P[0], r = LAYOUTS.m1.r[0], pg = wp().pages[4];
+      const a = Object.assign({}, P0, {f: 'a', pe: [0], g: -1, t: 1000}), b = Object.assign({}, a, {f: 'b', pe: [1], t: 1000 + 40 * 60});
+      S.roles = {0: 'kind', 1: 'kind', 2: 'eltern', 3: 'eltern'};
+      const c = {page: [a], cnt: {0: 1}, cal: {2: 5}, kids: [0, 1], parents: [2, 3]};
+      const near = Object.assign({}, b, {t: 1000 + 10 * 60}), dad = Object.assign({}, b, {pe: [2]}), mum = Object.assign({}, b, {pe: [3]});
+      const why = (p, c) => Object.fromEntries(wScore(p, pg, r, c).why);
+      return {more: kid([0], {0: 1}), less: kid([1], {0: 1}), none: kid([], {0: 1}), one: balance({pe: [0]}, [0], {}),
+              b: why(b, c), a2: why(Object.assign({}, a, {f: 'a2'}), c), near: why(near, c), dad: why(dad, c), mum: why(mum, c)};
+    }""")
+    assert r["more"] == -0.5 and r["less"] == 0.5 and r["none"] == 0 and r["one"] == 0
+    assert r["b"]["kinder_seite"] == 0.5 and "eine_szene" not in r["b"]          # 40 min later: another scene
+    assert r["a2"]["kinder_seite"] == -0.5
+    assert r["near"]["eine_szene"] == -3                                         # 10 min: same scene
+    assert r["dad"]["eltern_kalender"] == -0.5 and r["mum"]["eltern_kalender"] == 0.5   # weight 0.5, capped at 1

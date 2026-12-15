@@ -17,14 +17,14 @@ const KEY = D.key || "advent24-v1", MAX = 24;  /* Demo-Daten bringen einen eigen
 const KEY2 = D.key ? D.key + "-v2" : "picker-v2";  /* Speicher v2 (app/store.js); KEY wird nur noch gelesen, solange es KEY2 nicht gibt */
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-let S = {cp: {}, pin: {}, sel: [], rej: [], fin: [], cover: "", names: {}, merge: {}, hide: [], seen: [], last: "", pl: {merge: {}, names: {}}};
+let S = {cp: {}, pin: {}, sel: [], rej: [], fin: [], cover: "", names: {}, roles: {}, rules: {}, merge: {}, hide: [], seen: [], last: "", pl: {merge: {}, names: {}}};
 /* V2: zuletzt gelesener oder geschriebener v2-Stand. LOCKED: unter KEY2 liegt etwas, das diese Version nicht lesen kann
    (neueres Format, beschädigt); dann zeigt die Seite die alte Auswahl und speichert nichts, damit nichts überschrieben wird. */
 let V2 = null, LOCKED = false;
 { let raw = null; try { raw = localStorage.getItem(KEY2); } catch (e) {}
   if (raw !== null) { let j = null; try { j = JSON.parse(raw); } catch (e) {} if (isV2(j)) V2 = j; else LOCKED = true; } }
 try { S = Object.assign(S, V2 ? fromV2(V2) : JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-if (S.pver !== D.pver) { S.names = {}; S.merge = {}; S.hide = []; S.pver = D.pver; }  /* Personen neu berechnet: alte Namen passen nicht mehr */
+if (S.pver !== D.pver) { S.names = {}; S.roles = {}; S.merge = {}; S.hide = []; S.pver = D.pver; }  /* Personen neu berechnet: alte Namen passen nicht mehr */
 { const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { S.merge[k] = D.merge0[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
 const byName = new Map(P.map(p => [p.f, p]));
 /* Auswahlen zu Fotos, die in dieser data.js fehlen (anderer Ordner, anderer Zeitraum), werden nicht angezeigt, aber
@@ -42,7 +42,7 @@ function cleanCp(o, has = f => byName.has(f)) { const r = Object.create(null); i
 function cleanPin(o, has = f => byName.has(f)) { const r = Object.create(null); if (isObj(o)) Object.keys(o).forEach(f => { const n = o[f]; if (has(f) && Number.isInteger(n) && n >= 1 && n <= MAX) r[f] = n; }); return r; }
 let keep = keepOf(S);
 let sel = new Set(arr(S.sel).filter(f => byName.has(f))), rej = new Set(arr(S.rej).filter(f => byName.has(f)));
-const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.covers[0] || "", kcover: cover ? keep.covers : keep.covers.slice(1), names: S.names, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, S.cp, keep.cp), pin: Object.assign({}, S.pin, keep.pin), seen: [...seen], last: lastSeen, kgen: S.kgen});
+const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.covers[0] || "", kcover: cover ? keep.covers : keep.covers.slice(1), names: S.names, roles: S.roles, rules: S.rules, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, S.cp, keep.cp), pin: Object.assign({}, S.pin, keep.pin), seen: [...seen], last: lastSeen, kgen: S.kgen});
 let seen = new Set(S.seen || []), lastSeen = S.last || "";
 /* Zwei Stufen: Vorauswahl (sel, beliebig viele) -> Finale (fin, Türchen) + ein Titelbild (cover). Das Finale darf mehr als 24
    Bilder haben (weiches Limit); nummeriert nach Datum wird erst bei höchstens 24, und der Export braucht genau 24. */
