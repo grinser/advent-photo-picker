@@ -178,6 +178,8 @@ def test_wide_group_photos_rank_lower_for_narrow_frames_and_sit_on_the_faces(pic
     picker.page.evaluate("f => { byName.get(f).fb = [0.05, 0.3, 0.95, 0.6]; WE.alt = 0; render(); }", f)
     i1 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
     assert i1 > i0
+    # behind every sharp photo whose faces fit the frame
+    assert picker.page.evaluate("r => vis.findIndex(p => !facesFit(p, r)) > vis.findLastIndex(p => facesFit(p, r) && p.s >= SHARP_MIN)", r)
     assert picker.page.locator(f'.wc[data-wc="{picker.page.evaluate("f => byName.get(f).i", f)}"] .cut').count() == 1
     # faces on the left edge: the crop starts at the left when the photo is placed
     picker.page.evaluate("f => { byName.get(f).fb = [0.0, 0.3, 0.2, 0.5]; wallPut(byName.get(f), 0, 0); }", f)
