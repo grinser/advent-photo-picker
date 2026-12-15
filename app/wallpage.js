@@ -134,7 +134,7 @@ function zoomLine(pg) {
 /* sichtbarer Ausschnitt in der Kachel: was außerhalb der Rahmenform liegt, ist abgedunkelt */
 function cropBox(p, r) { if (!hasSize(p)) return ""; const a = rectAR(r), b = p.w / p.h; let cw = 1, ch = 1; if (b > a) cw = a / b; else ch = b / a; if (cw > 0.97 && ch > 0.97) return ""; return '<span class="crop" style="left:' + (1 - cw) * 50 + "%;top:" + (1 - ch) * 50 + "%;width:" + cw * 100 + "%;height:" + ch * 100 + '%"></span>'; }
 function candHtml(p, pg, r, i, ghostF) {
-  const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt;
+  const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt && !(pg.slots[WE.k] && !WE.moved);  /* belegter Rahmen: erst nach Pfeiltaste markiert */
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
   return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + '">' +
