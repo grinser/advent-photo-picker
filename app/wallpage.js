@@ -175,9 +175,9 @@ function renderPages() {
   const gi = g[WE.k] ? list.findIndex(p => p.f === g[WE.k]) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0)) WE.alt = Math.max(0, gi);
   if (WE.alt >= list.length) WE.alt = Math.max(0, list.length - 1);
   vis = list;
-  let h = '<div class="wed"><div class="wleft"><div class="wpgh"><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button>' +
+  let h = '<div class="wed"><div class="wleft"><div class="wpgh"><div class="wpn"><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button></div><div class="wpt">' +
     '<select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' + Object.keys(LAYOUTS).filter(id => layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select>" +
-    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button></div>" +
+    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button></div></div>" +
     '<div class="wmode' + (s ? " on" : "") + '" id="wmode">' + zoomLine(pg) + "</div>" +
     '<div class="sheet big">' + LAYOUTS[pg.lay].r.map((x, k) => frameHtml(w, pg, k, g)).join("") + toolbarHtml(pg) + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
   const over = pg.slots.map((x, k) => k >= pg.n && x ? k : -1).filter(k => k >= 0);
