@@ -13,7 +13,7 @@ function renderPv() {
 }
 /* Nach dem Neuzeichnen den Fokus auf denselben Knopf zurücksetzen (Tastatur) */
 function refocus(list, render) { const a = document.activeElement, i = a && list.contains(a) ? [...list.querySelectorAll("button")].indexOf(a) : -1; render(); if (i >= 0) { const b = list.querySelectorAll("button")[i]; if (b) b.focus({preventScroll: true}); } }
-function pvChanged() { save(); applyMerge(); refocus($("pvlist"), renderPv); }
+function pvChanged() { save(); applyMerge(); wFresh(); refocus($("pvlist"), renderPv); }
 function closePv() { $("pv").hidden = true; render(); }
 $("pvClose").onclick = closePv;
 $("pvMerge").onclick = () => {
@@ -22,7 +22,7 @@ $("pvMerge").onclick = () => {
   ids.forEach(id => { if (id !== target) { S.merge[id] = target; delete S.names[id]; if (S.roles[id] && !S.roles[target]) S.roles[target] = S.roles[id]; delete S.roles[id]; } });
   pick.clear(); pvChanged();
 };
-document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.prole !== undefined) { const id = +t.dataset.prole; if (t.value) S.roles[id] = t.value; else delete S.roles[id]; WE.ghost = {}; save(); } });
+document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.prole !== undefined) { const id = +t.dataset.prole; if (t.value) S.roles[id] = t.value; else delete S.roles[id]; wFresh(); save(); } });
 document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.pn !== undefined) { const id = +t.dataset.pn; if (t.value.trim()) S.names[id] = t.value.trim(); else delete S.names[id]; save(); } });
 
 /* ---------- Orte: umbenennen, zusammenlegen, kleine Orte in "Sonstige". Gespeichert nach Ortsnamen, damit es einen neuen build.py-Lauf übersteht. ---------- */

@@ -19,14 +19,14 @@ function toV2(s, base) {
   projects[PROJ] = Object.assign({}, objOr(projects[PROJ]), {type: "advent", fin: s.fin, cover: s.cover, kcover: s.kcover, pin: s.pin, cp: s.cp});
   return Object.assign({}, b, {v: 2,
     pool: Object.assign({}, objOr(b.pool), {sel: s.sel, rej: s.rej, seen: s.seen, last: s.last}),
-    people: Object.assign({}, objOr(b.people), {names: s.names, roles: s.roles, merge: s.merge, hide: s.hide, pver: s.pver, m0: s.m0}),
+    people: Object.assign({}, objOr(b.people), {names: s.names, roles: s.roles, rpver: s.rpver, merge: s.merge, hide: s.hide, pver: s.pver, m0: s.m0}),
     places: s.pl, projects, active: typeof b.active === "string" ? b.active : PROJ,
     ui: Object.assign({}, objOr(b.ui), {plain: s.plain, crop: s.crop, kgen: s.kgen, rules: s.rules})});
 }
 /* v2 -> flacher Stand (wie v1); fehlende Felder bleiben weg, damit die Vorgaben der Seite gelten */
 function fromV2(j) {
   const po = objOr(j.pool), pe = objOr(j.people), pr = objOr(objOr(j.projects)[PROJ]), ui = objOr(j.ui), pl = map(j.places);
-  return defined({sel: strs(po.sel), rej: strs(po.rej), seen: strs(po.seen), last: str(po.last), names: map(pe.names), roles: map(pe.roles),
+  return defined({sel: strs(po.sel), rej: strs(po.rej), seen: strs(po.seen), last: str(po.last), names: map(pe.names), roles: map(pe.roles), rpver: str(pe.rpver),
     merge: map(pe.merge), hide: Array.isArray(pe.hide) ? pe.hide : undefined, pver: str(pe.pver), m0: str(pe.m0),
     pl: pl && {merge: objOr(pl.merge), names: objOr(pl.names)}, fin: strs(pr.fin), cover: str(pr.cover), kcover: strs(pr.kcover),
     pin: map(pr.pin), cp: map(pr.cp), plain: typeof ui.plain === "boolean" ? ui.plain : undefined, crop: str(ui.crop), kgen: str(ui.kgen), rules: map(ui.rules)});
