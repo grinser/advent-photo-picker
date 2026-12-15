@@ -65,7 +65,10 @@ function save() {
    jede Aktion einen Gegenbefehl braucht. Was nur die Ansicht betrifft (gesehen, zuletzt angesehen, Design, Zuschnitt-Art,
    gewähltes Projekt), zählt nicht. Der Stapel gilt nur bis zum Neuladen; gespeichert ist ohnehin alles. */
 const UNDO_MAX = 100;
-let undoSt = [], redoSt = [], snapNow = null;
+let undoSt = [], redoSt = [], snapNow = null, seenMark = null;
+/* Ein Stapeleintrag ist {s: Momentaufnahme, v: gesehen/zuletzt}; v gibt es nur, wenn der Schritt auch "gesehen" ersetzt hat
+   (Sicherungsdatei laden), sonst bleibt beim Zurückspielen der aktuelle Stand von "gesehen". */
+const markSeen = () => { seenMark = {seen: [...seen], last: lastSeen}; };
 function snapOf(v) {
   const c = Object.assign({}, v); delete c.ui; delete c.active;
   if (c.pool) { c.pool = Object.assign({}, c.pool); delete c.pool.seen; delete c.pool.last; }
@@ -73,8 +76,8 @@ function snapOf(v) {
 }
 function track() {
   const s = snapOf(V2); if (s === snapNow) return;
-  if (snapNow !== null) { undoSt.push(snapNow); if (undoSt.length > UNDO_MAX) undoSt.shift(); redoSt = []; }
-  snapNow = s; undoUi();
+  if (snapNow !== null) { undoSt.push({s: snapNow, v: seenMark}); if (undoSt.length > UNDO_MAX) undoSt.shift(); redoSt = []; }
+  seenMark = null; snapNow = s; undoUi();
 }
 /* Was zwischen zwei Momentaufnahmen anders ist, in Worten für den Hinweis */
 function snapDiff(a, b) {
@@ -93,8 +96,9 @@ function snapDiff(a, b) {
   return t.join(", ");
 }
 const restoreHooks = [];  /* weitere Teile (etwa der Wandkalender) leeren hier ihre Zwischenstände */
-function restoreSnap(s) {
+function restoreSnap(s, v) {
   const j = JSON.parse(s);
+  if (v) { seen = new Set(v.seen); lastSeen = v.last; }
   j.pool = Object.assign({}, j.pool, {seen: [...seen], last: lastSeen});
   if (V2 && V2.ui) j.ui = V2.ui; if (V2 && typeof V2.active === "string") j.active = V2.active;
   V2 = j; const f = fromV2(j);
@@ -102,7 +106,7 @@ function restoreSnap(s) {
   fin = new Set(arr(f.fin).filter(x => sel.has(x))); cover = covers(f).find(x => byName.has(x)) || "";
   S.names = f.names || {}; S.merge = f.merge || {}; S.hide = f.hide || []; if (f.pl) S.pl = f.pl; S.cp = cleanCp(f.cp); S.pin = cleanPin(f.pin);
   restoreHooks.forEach(h => h());
-  try { localStorage.setItem(KEY2, JSON.stringify(V2)); } catch (e) {}
+  try { localStorage.setItem(KEY2, JSON.stringify(V2)); } catch (e) { toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000, "bad"); }
   snapNow = snapOf(V2);
   applyMerge(); applyPlaces(); render();
   if (cur) { lbInfo(); lbStrip(); }
@@ -112,18 +116,18 @@ function restoreSnap(s) {
 }
 function undo() {
   if (LOCKED || !undoSt.length) { toast(L("Nichts zum Rückgängigmachen.", "Nothing to undo.")); return; }
-  const to = undoSt.pop(), what = snapDiff(to, snapNow); redoSt.push(snapNow); restoreSnap(to);
+  const to = undoSt.pop(), what = snapDiff(to.s, snapNow); redoSt.push({s: snapNow, v: to.v && {seen: [...seen], last: lastSeen}}); restoreSnap(to.s, to.v);
   toast(L("Rückgängig: ", "Undone: ") + (what || L("Änderung", "change")));
 }
 function redo() {
   if (LOCKED || !redoSt.length) { toast(L("Nichts zum Wiederholen.", "Nothing to redo.")); return; }
-  const to = redoSt.pop(), what = snapDiff(snapNow, to); undoSt.push(snapNow); restoreSnap(to);
+  const to = redoSt.pop(), what = snapDiff(snapNow, to.s); undoSt.push({s: snapNow, v: to.v && {seen: [...seen], last: lastSeen}}); restoreSnap(to.s, to.v);
   toast(L("Wiederholt: ", "Redone: ") + (what || L("Änderung", "change")));
 }
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 function undoUi() {
   const u = $("bUndo"), r = $("bRedo"); if (!u) return;
-  u.disabled = !undoSt.length; r.disabled = !redoSt.length;
+  u.setAttribute("aria-disabled", !undoSt.length); r.setAttribute("aria-disabled", !redoSt.length);  /* nicht disabled: sonst fällt der Fokus aus dem Knopf */
   u.title = L("Rückgängig", "Undo") + " (" + (MAC ? "⌘Z" : L("Strg+Z", "Ctrl+Z")) + ")";
   r.title = L("Wiederholen", "Redo") + " (" + (MAC ? "⇧⌘Z" : L("Strg+Y", "Ctrl+Y")) + ")";
 }
