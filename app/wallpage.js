@@ -187,7 +187,7 @@ function renderPages() {
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
     (list.length ? '<div class="wgrid">' + list.map((p, i) => candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
-  return title + h;
+  return h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };
 function wGo(m) { const w = wp(); if (!w) return; WE.m = (m + 13) % 13; WE.ov = false; WE.alt = 0; WE.moved = false; WE.armed = false; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); render(); window.scrollTo(0, 0); }
