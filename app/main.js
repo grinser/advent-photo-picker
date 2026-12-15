@@ -122,7 +122,8 @@ $("exJson").onclick = () => { const a = document.createElement("a"); a.href = UR
 $("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) V2 = mergeV2(V2, j0); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
-  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || (e.target.tagName === "SELECT" && e.key !== "Escape")) return;
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || (e.target.tagName === "SELECT" && e.key !== "Escape")) return;  /* Textfelder behalten ihr eigenes Rückgängig */
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "z" || e.key === "Z" || e.key === "y" || e.key === "Y")) { e.preventDefault(); if ((e.key === "z" || e.key === "Z") && !e.shiftKey) undo(); else redo(); return; }
   if (e.key === "Escape" && (!$("fp").hidden || !$("gp").hidden)) { closePops(); return; }
   if (!$("pv").hidden) { if (e.key === "Escape") closePv(); return; }
   if (!$("plv").hidden) { if (e.key === "Escape") closePlv(); return; }
@@ -170,6 +171,8 @@ $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori;
 applyMerge();
 applyPlaces();
 render(); syncAria();
+snapNow = LOCKED ? null : snapOf(toV2(state(), V2)); undoUi();  /* Ausgangsstand für Rückgängig */
+$("bUndo").onclick = undo; $("bRedo").onclick = redo;
 if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
 if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000, "bad"); }
 if (anchor) scrollToFile(anchor);
