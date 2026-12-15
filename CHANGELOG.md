@@ -33,7 +33,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
   prints just enough an orange bar.
-- The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses.
+- The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses. For photos read by
+  an older version, `python process.py --sizes` updates only the sizes (fast, no faces, person names stay), then run
+  `python build.py`.
 - Sort "Recommended": main people and faces first, bursts a little forward, blurry photos last.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it
   again. The position is saved per photo, separately for the door and the cover. The export still writes whole photos
