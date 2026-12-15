@@ -34,7 +34,7 @@ function tile(p, extra) {
 }
 function render() {
   calcDoors();
-  if (isWall() && F.fin) { vis = []; $("main").innerHTML = renderPages(); $("first").hidden = true; gc = null; head(); return; }
+  if (isWall() && F.fin) { $("main").innerHTML = renderPages(); $("first").hidden = true; gc = null; showTileStep(); head(); return; }  /* renderPages setzt vis: die Vorschläge des gewählten Rahmens */
   vis = P.filter(match);
   if (F.sort === "s") vis.sort((a, b) => b.s - a.s || a.t - b.t);
   else if (F.sort === "r") { const sc = new Map(vis.map(p => [p, rankScore(p)])); vis.sort((a, b) => sc.get(b) - sc.get(a) || a.t - b.t); }

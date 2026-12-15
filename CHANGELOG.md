@@ -22,10 +22,17 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   filter hides them, and you can still put one on a page by hand. The Advent calendar can't change
   from the wall view. Exporting the pages comes later.
 - Wall calendar pages are A4 portrait with room for the calendar grid at the bottom. Each month offers nine layouts of 1
-  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two more of its own. Each photo on a page shows
-  its print quality as a green, yellow or orange mark (from 210 and 120 dpi down), with the size of its frame in the
-  tooltip. Suggestions favour photos that match the shape of the next free frame and push photos that would print
+  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two more of its own. Suggestions favour photos that match the shape of the next free frame and push photos that would print
   poorly to the back.
+- A page editor for the wall calendar. The Pages tab shows one page large and, next to it, the shortlist for the chosen
+  frame, sorted by fit and with the part the frame would show. Empty frames are filled with the best free suggestion
+  (pale until you take it): accept the whole page, take one, or pick another photo. Arrow keys walk the photos, Enter
+  puts the marked one into the frame, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
+  pages. Drag a photo onto a frame, or a frame onto another to swap them. "Vary layouts" gives empty pages layouts that
+  fit the portrait and landscape photos of their month, never the same one twice in a row.
+- Crop on the page: in the chosen frame, drag the photo to move it and use the wheel or two fingers to zoom; a bar under
+  the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
+  prints just enough an orange bar.
 - The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses.
 - Sort "Recommended": main people and faces first, bursts a little forward, blurry photos last.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it

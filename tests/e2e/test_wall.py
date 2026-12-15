@@ -22,35 +22,49 @@ def pages(picker):
     return picker.raw()["projects"][WID]["pages"]
 
 
+def go_page(picker, m):
+    """Page editor of page m (0 = cover)."""
+    if not picker.page.locator(".wed, .wov").count():
+        picker.page.click("#bFin")
+    picker.page.evaluate("m => wGo(m)", m)
+
+
+def frame(picker, k):
+    return picker.page.locator(f'.sheet.big .fr[data-k="{k}"]')
+
+
 def test_switch_shows_13_pages_and_survives_reload(picker):
     to_wall(picker)
     assert "Wandkalender 2027" in picker.text("#h1")
     picker.page.click("#bFin")
-    assert picker.page.locator(".pg").count() == 13
+    assert picker.page.locator(".wed .sheet.big").count() == 1
+    picker.page.keyboard.press("Escape")                      # all pages
+    assert picker.page.locator(".wovp").count() == 13
     picker.page.reload()
     assert picker.raw()["active"] == WID and "Wandkalender" in picker.text("#h1")
 
 
 def test_suggestion_drag_and_layout_keep_every_photo(picker):
     before = to_wall(picker)
-    picker.page.click("#bFin")
-    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
-    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
+    go_page(picker, 4)
+    picker.page.locator(".wc").first.click()
+    picker.page.locator(".wc").first.click()
     apr = [s["f"] for s in pages(picker)[4]["slots"] if s]
     assert len(apr) == 2
-    picker.page.drag_and_drop('[data-slot="4:1"]', '[data-slot="4:0"]')
+    picker.page.drag_and_drop('.sheet.big .fr[data-k="1"]', '.sheet.big .fr[data-k="0"]')
     assert [s["f"] for s in pages(picker)[4]["slots"][:2]] == apr[::-1]
-    picker.page.select_option('.pg[data-pg="4"] select', "m1")
-    assert pages(picker)[4]["slots"][0] and picker.page.locator('.pg[data-pg="4"] .over .slot').count() == 1
-    picker.page.select_option('.pg[data-pg="3"] select', "m4b")
+    picker.page.select_option("select[data-lay]", "m1")
+    assert pages(picker)[4]["slots"][0] and picker.page.locator(".over .ovs").count() == 1
+    go_page(picker, 3)
+    picker.page.select_option("select[data-lay]", "m4b")
     assert advent(picker) == before
 
 
 def test_layout_shrink_moves_photos_forward_before_listing_them(picker):
     to_wall(picker)
     picker.page.evaluate("""() => { const w = wp(); const f = [...sel][0]; w.pages[2].slots = [null, {f}, null, null]; save(); }""")
-    picker.page.click("#bFin")
-    picker.page.select_option('.pg[data-pg="2"] select', "m1")
+    go_page(picker, 2)
+    picker.page.select_option("select[data-lay]", "m1")
     s = pages(picker)[2]["slots"]
     assert s[0] and not any(s[1:])
 
@@ -89,8 +103,8 @@ def test_placed_photo_shows_its_page_and_needs_removing_first(picker):
 
 def test_newer_photos_keep_the_existing_wall_project(picker):
     to_wall(picker)
-    picker.page.click("#bFin")
-    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
+    go_page(picker, 4)
+    picker.page.locator(".wc").first.click()
     # a photo from a later year arrives: the project id must not change
     dj = pathlib.Path(picker.demo, "data.js")
     data = dj.read_text()
@@ -116,7 +130,9 @@ def test_advent_photos_are_never_suggested_but_can_be_placed(picker):
     picker.page.click("#bFin")
     adv = set(picker.page.evaluate("() => [...fin, cover].filter(Boolean)"))
     assert adv, "demo needs Advent doors"
-    sugg = picker.page.evaluate("() => [...document.querySelectorAll('.sg')].map(b => P[+b.dataset.sug].f)")
+    sugg = picker.page.evaluate("""() => { const w = wp(), out = [];
+      w.pages.forEach(pg => { for (let k = 0; k < pg.n; k++) wCands(w, pg, k).forEach(p => out.push(p.f)); ghostsOf(w, pg).forEach(f => f && out.push(f)); });
+      return out; }""")
     assert sugg and not adv & set(sugg)
     f = sorted(adv)[0]
     picker.page.evaluate("f => wallPlace(byName.get(f), photoMonth(byName.get(f)))", f)
@@ -136,16 +152,17 @@ def test_a4_layouts_frames_and_print_quality(picker):
     picker.page.evaluate("() => { const w = V2.projects[WID]; w.pages[5] = {m: 5, n: 3, slots: [null, null, null, null]}; wallOk = false; save(); }")
     picker.page.click("#bFin")
     assert picker.page.evaluate("() => wp().pages[5].lay") == "m3"
-    picker.page.select_option('.pg[data-pg="4"] select', "m4b")
+    go_page(picker, 4)
+    picker.page.select_option("select[data-lay]", "m4b")
     assert pages(picker)[4]["lay"] == "m4b" and pages(picker)[4]["n"] == 4
-    picker.page.locator('.pg[data-pg="4"] .sg').first.click()
-    slot = picker.page.locator('.pg[data-pg="4"] [data-slot="4:0"]')
-    assert slot.locator(".qb").count() == 1
-    box, sheet = slot.bounding_box(), picker.page.locator('.pg[data-pg="4"] .sheet').bounding_box()
+    picker.page.evaluate("() => wSetK(0)")
+    picker.page.locator(".wc").first.click()
+    slot = frame(picker, 0)
+    box, sheet = slot.bounding_box(), picker.page.locator(".sheet.big").bounding_box()
     assert abs(box["width"] / sheet["width"] - 0.92) < 0.02          # the big frame spans the page width
     assert abs(sheet["height"] / sheet["width"] - 297 / 210) < 0.02   # A4 portrait
     lv = picker.page.evaluate("() => { const p = byName.get(wp().pages[4].slots[0].f); return dpiLevel(slotDpi(p, LAYOUTS.m4b.r[0])); }")
-    assert slot.locator(f".qb.q{lv}").count() == 1
+    assert slot.locator(f".qbar.q{lv}").count() == (1 if lv < 2 else 0)
     # dpi on a full-page frame (19.4 × 24.6 cm): 12 MP is good, 3024 × 4032 portrait is good, 1024 × 768 is low
     assert picker.page.evaluate("() => [{w: 4032, h: 3024}, {w: 3024, h: 4032}, {w: 1024, h: 768}].map(p => dpiLevel(slotDpi(p, LAYOUTS.m1.r[0])))") == [2, 2, 0]
 
@@ -177,15 +194,17 @@ def test_old_and_broken_layout_entries_are_repaired_without_losing_photos(picker
     got = picker.page.evaluate("() => wp().pages.map(p => p.lay)")
     assert got[0] == "m3" and got[6] == "m4" and got[7] == "m1"
     assert [s["f"] for s in picker.page.evaluate("() => wp().pages[0].slots") if s] == f
-    assert picker.page.locator('.pg[data-pg="0"] select').input_value() == "m3"
+    go_page(picker, 0)
+    assert picker.page.locator("select[data-lay]").input_value() == "m3"
 
 
 def test_neighbour_months_are_suggested_after_the_page_month(picker):
     to_wall(picker)
-    picker.page.click("#bFin")
-    res = picker.page.evaluate("""() => [...document.querySelectorAll('.pg')].filter(s => +s.dataset.pg > 0).map(s => {
-      const m = +s.dataset.pg, ms = [...s.querySelectorAll('.sg')].map(b => photoMonth(P[+b.dataset.sug]));
-      return {m, ms, badges: s.querySelectorAll('.sg .nbm').length}; })""")
+    res = []
+    for m in range(1, 13):
+        go_page(picker, m)
+        res.append(picker.page.evaluate("""m => ({m, ms: [...document.querySelectorAll('.wc')].map(b => photoMonth(P[+b.dataset.wc])),
+          badges: document.querySelectorAll('.wc .nbm').length})""", m))
     for r in res:
         m = r["m"]
         assert all((x - m) % 12 in (0, 1, 11) for x in r["ms"])

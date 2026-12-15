@@ -103,6 +103,7 @@ document.addEventListener("keydown", e => {
   if (!$("mp").hidden) { if (e.key === "Escape") closePops(); return; }
   if (!$("ex").hidden) { if (e.key === "Escape") $("ex").hidden = true; return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!cur && isWall() && F.fin && wallKey(e)) return;
   if (e.key === "n" || e.key === "N") { nextUnseen(); return; }
   if (!cur) {
     const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
