@@ -7,7 +7,7 @@
    wie object-position) und z (Zoom 1–3) im Platz. */
 /* moved: Markierung im Raster seit der Wahl des Rahmens bewegt (erst dann ersetzt Enter ein gelegtes Foto);
    armed: der Rahmen wurde angeklickt, erst dann zoomt das Mausrad (sonst scrollt es die Seite) */
-const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false};
+const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false, rules: false};
 const Z_MAX = 3;
 const isQuerR = r => rectAR(r) > 1.1, isHochR = r => rectAR(r) < 0.9;
 const shapeName = r => isQuerR(r) ? L("quer", "landscape") : isHochR(r) ? L("hoch", "portrait") : L("quadratisch", "square");
@@ -17,7 +17,7 @@ const hasSize = p => p.w > 0 && p.h > 0;
 const nbOf = (p, m) => m === 0 ? 0 : (photoMonth(p) - m + 12) % 12;
 const slotZ = s => s && s.z >= 1 ? Math.min(s.z, Z_MAX) : 1;
 const effDpi = (p, r, s) => hasSize(p) ? Math.round(slotDpi(p, r) / slotZ(s)) : 0;
-const shapeFit = (p, r) => !hasSize(p) ? 0 : isQuerR(r) ? (p.w > p.h ? 0.6 : 0) : isHochR(r) ? (p.w < p.h ? 0.6 : 0) : 0;
+const shapeFit = (p, r) => hasSize(p) && (isQuerR(r) ? p.w > p.h : isHochR(r) ? p.w < p.h : false);
 const cx = s => s.x === undefined || isNaN(+s.x) ? 50 : +s.x, cy = s => s.y === undefined || isNaN(+s.y) ? 50 : +s.y;
 const imgStyle = s => s && (s.x !== undefined || s.y !== undefined || s.z) ? ' style="object-position:' + cx(s) + "% " + cy(s) + "%;transform:scale(" + slotZ(s) + ");transform-origin:" + cx(s) + "% " + cy(s) + '%"' : "";
 const clampS = s => { const r = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, +v || lo)) * 100) / 100; s.x = r(s.x, 0, 100); s.y = r(s.y, 0, 100); s.z = r(s.z, 1, Z_MAX); };
@@ -41,14 +41,75 @@ function facePos(p, r) {
 /* neuer Platz: Ausschnitt auf die Gesichter (nur gespeichert, wenn er von der Mitte abweicht) */
 const newSlot = (p, r) => Object.assign({f: p.f}, r && facePos(p, r) || {});
 function placedSet(w) { const s = new Set(); w.pages.forEach(pg => pg.slots.forEach(x => x && s.add(x.f))); return s; }
+/* ---------- Regeln für die Vorschläge (Standardwerte in app/rules.js, eigene Werte in S.rules, Rollen in S.roles) ---------- */
+const RULE = id => RULES.find(q => q.id === id);
+const ruleUser = q => isObj(S.rules[q.id]) ? S.rules[q.id] : {};
+const ruleOn = q => typeof ruleUser(q).an === "boolean" ? ruleUser(q).an : q.an !== false;
+const ruleW = q => { const v = ruleUser(q).gewicht; return typeof v === "number" && v >= 0 ? Math.min(v, q.max || 99) : q.gewicht; };
+const ruleMin = q => { const v = ruleUser(q).minuten; return typeof v === "number" && v >= 1 ? Math.min(v, 600) : q.minuten; };
+const ruleIf = id => { const q = RULE(id); return q && ruleOn(q) ? q : null; };
+const withRole = role => EP.filter(e => S.roles[e.id] === role).map(e => e.id);
+let WHY = new Map();  /* Punkte und Gründe der zuletzt berechneten Kandidaten, für den Tooltip */
+/* Was die Regeln über die Seite wissen müssen: die anderen Fotos auf der Seite (gelegt oder vorgeschlagen, ohne den
+   Rahmen selbst) und wie oft jede Person schon im Kalender liegt (nur gelegte Fotos, ohne diesen Rahmen) */
+function ruleCtx(w, pg, k) {
+  const g = WE.ghost[pg.m] || [], page = [], cal = {};
+  for (let j = 0; j < pg.n; j++) { if (j === k) continue; const f = pg.slots[j] ? pg.slots[j].f : g[j], p = f && byName.get(f); if (p) page.push(p); }
+  w.pages.forEach(q => q.slots.forEach((s, j) => { if (!s || j >= q.n || (q.m === pg.m && j === k)) return; const p = byName.get(s.f); if (p) p.pe.forEach(id => cal[id] = (cal[id] || 0) + 1); }));
+  const cnt = {}; page.forEach(p => p.pe.forEach(id => cnt[id] = (cnt[id] || 0) + 1));
+  return {page, cnt, cal, kids: withRole("kind"), parents: withRole("eltern")};
+}
+/* Ausgleich: Personen der Rolle, die seltener vorkommen als im Schnitt, bringen Pluspunkte, häufigere Minuspunkte (je höchstens 1) */
+function balance(p, ids, cnt) {
+  if (ids.length < 2) return 0; const avg = ids.reduce((a, id) => a + (cnt[id] || 0), 0) / ids.length;
+  return p.pe.filter(id => ids.includes(id)).reduce((a, id) => a + Math.max(-1, Math.min(1, avg - (cnt[id] || 0))), 0);
+}
+function sameScene(p, o, min) { return o.f !== p.f && ((o.g === p.g && gsz[p.g] > 1) || Math.abs(o.t - p.t) <= min * 60); }
+/* Punkte eines Fotos für einen Rahmen, mit den Regeln, die gewirkt haben */
+function wScore(p, pg, r, c) {
+  const why = [], base = rankScore(p); let s = base, q;
+  const add = (id, v) => { if (Math.abs(v) >= 0.05) { why.push([id, v]); s += v; } };
+  if ((q = ruleIf("form"))) add("form", shapeFit(p, r) ? ruleW(q) : 0);
+  if ((q = ruleIf("nachbarmonat"))) add("nachbarmonat", nbOf(p, pg.m) ? -ruleW(q) : 0);
+  if ((q = ruleIf("druck"))) add("druck", hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? -ruleW(q) : 0);
+  if ((q = ruleIf("kinder_seite"))) add("kinder_seite", ruleW(q) * balance(p, c.kids, c.cnt));
+  if ((q = ruleIf("eltern_kalender"))) add("eltern_kalender", ruleW(q) * balance(p, c.parents, c.cal));
+  if ((q = ruleIf("eine_szene"))) add("eine_szene", c.page.some(o => sameScene(p, o, ruleMin(q))) ? -ruleW(q) : 0);
+  if ((q = ruleIf("gesichter"))) add("gesichter", facesFit(p, r) ? 0 : -20);
+  return {s, base, why};
+}
+const num = v => v.toLocaleString(LOC, {maximumFractionDigits: 1, minimumFractionDigits: 1});
+const whyTxt = x => !x ? "" : "\n" + L("Grundwert ", "Base ") + num(x.base) + x.why.map(([id, v]) => "\n" + (id === "gesichter" ? L("hinten", "last") : (v > 0 ? "+" : "−") + num(Math.abs(v))) + " " + L(RULE(id).text[0], RULE(id).text[1])).join("");
+/* Feld „Regeln“: je Regel ein Schalter und ein Regler fürs Gewicht; gespeichert im Browser, „Standard“ nimmt die Werte aus app/rules.js */
+function rulesHtml() {
+  const has = role => Object.values(S.roles).includes(role);
+  const roleName = v => { const t = ROLES.find(x => x[0] === v)[1]; return L(t[0], t[1]); };
+  const roleHint = q => q.rolle && withRole(q.rolle).length < 2 ? '<small class="hint">' + L("Wirkt erst, wenn mindestens zwei Personen die Rolle „" + roleName(q.rolle) + "“ haben.", "Works once at least two people have the role “" + roleName(q.rolle) + "”.") + "</small>" : "";
+  return '<div class="wrules" role="group" aria-label="' + L("Regeln für die Vorschläge", "Rules for the suggestions") + '">' + RULES.map(q => {
+    const on = ruleOn(q), w = ruleW(q), id = esc(q.id);
+    return '<div class="wr' + (on ? "" : " off") + '"><label title="' + esc(L(q.info[0], q.info[1])) + '"><input type="checkbox" data-rule-on="' + id + '"' + (on ? " checked" : "") + "><span>" + esc(L(q.text[0], q.text[1])) + "</span></label>" +
+      (q.hart ? '<span class="hint">' + L("immer", "always") + "</span>" : '<input type="range" min="0" max="' + q.max + '" step="0.1" value="' + w + '" data-rule-w="' + id + '"' + (on ? "" : " disabled") + ' aria-label="' + L("Gewicht", "Weight") + '"><output>' + num(w) + "</output>") +
+      (q.minuten ? '<label class="wrmin"><input type="number" min="1" max="600" value="' + ruleMin(q) + '" data-rule-min="' + id + '"' + (on ? "" : " disabled") + "> " + L("Min.", "min") + "</label>" : "") + roleHint(q) + "</div>";
+  }).join("") + '<div class="wracts"><button data-pv="1">' + L("Rollen vergeben …", "Assign roles …") + '</button><button data-rule-reset="1">' + L("Standard", "Defaults") + '</button><span class="hint">' + L("Rollen: ", "Roles: ") + (has("kind") || has("eltern") ? ROLES.map(([v, t]) => withRole(v).length + " " + L(t[0], t[1])).join(", ") : L("noch keine", "none yet")) + "</span></div></div>";
+}
+function ruleSet(id, k, v) { const u = Object.assign({}, isObj(S.rules[id]) ? S.rules[id] : {}); u[k] = v; S.rules = Object.assign({}, S.rules, {[id]: u}); save(); WE.ghost = {}; WE.alt = -1; }
+$("main").addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.ruleW !== undefined && t.nextElementSibling) t.nextElementSibling.textContent = num(+t.value); });
+$("main").addEventListener("change", e => {
+  const t = e.target, d = t.dataset || {}, sel = ["ruleOn", "ruleW", "ruleMin"].find(k => d[k] !== undefined); if (!sel || !RULE(d[sel])) return;
+  if (sel === "ruleOn") ruleSet(d.ruleOn, "an", t.checked);
+  else if (sel === "ruleW") ruleSet(d.ruleW, "gewicht", Math.round(+t.value * 10) / 10);
+  else { const v = Math.round(+t.value); if (!(v >= 1)) return; ruleSet(d.ruleMin, "minuten", Math.min(v, 600)); }
+  render(); const el = document.querySelector('#main [data-' + sel.replace(/[A-Z]/g, c => "-" + c.toLowerCase()) + '="' + d[sel] + '"]'); if (el) el.focus();
+});
 /* Kandidaten für einen Rahmen: freie Fotos der Vorauswahl (ohne Advent), Monat ±1; passende Form vor, Nachbarmonat und
    zu kleine Auflösung nach hinten, sonst die empfohlene Reihenfolge */
 function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
-  return [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
-    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 20)])
-    .sort((a, b) => b[1] - a[1] || a[0].t - b[0].t).map(a => a[0]);
+  const c = ruleCtx(w, pg, k), out = [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
+    .map(p => [p, wScore(p, pg, r, c)]).sort((a, b) => b[1].s - a[1].s || a[0].t - b[0].t);
+  WHY = new Map(out.map(a => [a[0].f, a[1]]));
+  return out.map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
 function ghostsOf(w, pg) {
@@ -150,7 +211,7 @@ function candHtml(p, pg, r, i, ghostF) {
   const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt && !(pg.slots[WE.k] && !WE.moved);  /* belegter Rahmen: erst nach Pfeiltaste markiert */
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
-  return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + '">' +
+  return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
     '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
@@ -175,16 +236,17 @@ function renderPages() {
   const gi = g[WE.k] ? list.findIndex(p => p.f === g[WE.k]) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0)) WE.alt = Math.max(0, gi);
   if (WE.alt >= list.length) WE.alt = Math.max(0, list.length - 1);
   vis = list;
-  let h = '<div class="wed"><div class="wleft"><div class="wpgh"><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button>' +
+  let h = '<div class="wed"><div class="wleft"><div class="wpgh"><div class="wpn"><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button></div><div class="wpt">' +
     '<select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' + Object.keys(LAYOUTS).filter(id => layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select>" +
-    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button></div>" +
+    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button></div></div>" +
     '<div class="wmode' + (s ? " on" : "") + '" id="wmode">' + zoomLine(pg) + "</div>" +
     '<div class="sheet big">' + LAYOUTS[pg.lay].r.map((x, k) => frameHtml(w, pg, k, g)).join("") + toolbarHtml(pg) + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
   const over = pg.slots.map((x, k) => k >= pg.n && x ? k : -1).filter(k => k >= 0);
   if (over.length) h += '<div class="over"><span class="hint">' + L("Passt nicht ins Layout:", "Doesn't fit the layout:") + "</span>" + over.map(k => { const p = byName.get(pg.slots[k].f); return '<span class="ovs">' + (p ? '<img src="' + url("thumbs", p) + '" alt="">' : "") + '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button></span>'; }).join("") + "</div>";
   h += '<div class="wacts"><button class="pri" data-wacc="1"' + (g.some(Boolean) ? "" : " disabled") + ">✓ " + L("Seite übernehmen", "Accept page") + '</button><button data-wre="1">✦ ' + L("Neu vorfüllen", "Suggest again") + '</button><button data-wlays="1">✦ ' + L("Layouts abwechseln", "Vary layouts") + "</button></div></div>";
   h += '<div class="wright"><div class="wrh"><h3>' + L("Für Rahmen ", "For frame ") + (WE.k + 1) + " (" + shapeName(r) + ", " + cmTxt(r) + ")" + (pg.m ? " · " + esc(pageShort(pg.m)) + " ±1" : "") + "</h3>" +
-    (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") + "</div>" +
+    (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") +
+    '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button></div>" + (WE.rules ? rulesHtml() : "") +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
     (list.length ? '<div class="wgrid">' + list.map((p, i) => candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
   return h;
@@ -208,6 +270,9 @@ function wallClick(e) {
   if (q("data-wov")) { WE.ov = true; render(); return true; }
   if (q("data-wlays")) { autoLayouts(); return true; }
   if (q("data-wnav")) { wGo(WE.m + +q("data-wnav").dataset.wnav); return true; }
+  if (q("data-wrules")) { WE.rules = !WE.rules; render(); return true; }
+  if (q("data-rule-reset")) { S.rules = {}; save(); WE.ghost = {}; WE.alt = -1; render(); toast(L("Regeln auf Standard zurückgesetzt.", "Rules back to their defaults.")); return true; }
+  if (e.target.closest(".wrules")) return true;
   if (q("data-wonly")) { WE.only = !WE.only; delete WE.ghost[WE.m]; WE.alt = -1; render(); return true; }
   if (q("data-wacc")) { acceptPage(WE.m); return true; }
   if (q("data-wre")) { refill(w, WE.m); WE.alt = -1; render(); toast(L("Leere Rahmen neu vorgefüllt.", "Empty frames filled again.")); return true; }
@@ -222,7 +287,8 @@ function wallKey(e) {
   if (WE.ov) { if (e.key === "Escape") { WE.ov = false; render(); return true; } return false; }
   const w = wp(); if (!w) return false; const pg = w.pages[WE.m];
   const t = e.target; if (t !== document.body && !(t.closest && t.closest(".wed"))) return false;  /* Fokus woanders (Kopf, Leiste): dort wirken die Tasten */
-  if (t.closest && t.closest("button") && (e.key === "Enter" || e.key === " ")) return false;  /* Knöpfe behalten ihre Tasten */
+  if (t.closest && t.closest("button") && (e.key === "Enter" || e.key === " ")) return false;
+  if (t.closest && t.closest("input, select, textarea")) return false;  /* Regler und Felder behalten ihre Tasten */  /* Knöpfe behalten ihre Tasten */
   const mv = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -wCols(), ArrowDown: wCols()}[e.key];
   if (mv) { e.preventDefault(); wMove(mv); return true; }
   if (e.key === "PageUp" || e.key === "[") { e.preventDefault(); wGo(WE.m - 1); return true; }
