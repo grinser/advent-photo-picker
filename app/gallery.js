@@ -101,22 +101,20 @@ function calBar() {
   if (door.size) door.forEach((k, f) => { byNo[k - 1] = byName.get(f); });
   else [...fin].map(f => byName.get(f)).sort((a, b) => a.t - b.t).slice(0, MAX).forEach((p, k) => { byNo[k] = p; });
   const cv = cover && byName.get(cover);
-  $("cal").innerHTML = '<span class="slots">' + Array.from({length: MAX}, (_, k) => byNo[k] ? '<span class="slot full"><img loading="lazy" src="' + url("thumbs", byNo[k]) + '" alt="">' + (door.size ? "<b>" + (k + 1) + "</b>" : "") + "</span>" : '<span class="slot"></span>').join("") + "</span>" +
-    '<span class="cover' + (cv ? "" : " none") + '">' + (cv ? '<img src="' + url("thumbs", cv) + '" alt="">' : "") + "<span>" + L("Titelbild", "Cover") + "</span></span>" +
-    '<span class="calnum' + (n > MAX ? " over" : "") + '">' + n + "<small>" + (n > MAX ? L((n - MAX) + " zu viel", (n - MAX) + " too many") : L("von " + MAX + " Türchen", "of " + MAX + " doors")) + "</small></span>" +
+  $("cal").innerHTML = '<span class="slots">' + Array.from({length: MAX}, (_, k) => byNo[k] ? '<button type="button" tabindex="-1" class="slot full" data-lbf="' + esc(byNo[k].f) + '" aria-label="' + L("Türchen ", "Door ") + (k + 1) + '"><img loading="lazy" src="' + url("thumbs", byNo[k]) + '" alt="">' + (door.size ? "<b>" + (k + 1) + "</b>" : "") + "</button>" : '<span class="slot"></span>').join("") + "</span>" +
+    (cv ? '<button type="button" tabindex="-1" class="cover" data-lbf="' + esc(cv.f) + '" aria-label="' + L("Titelbild", "Cover") + '"><img src="' + url("thumbs", cv) + '" alt=""><span>' + L("Titelbild", "Cover") + "</span></button>" : '<span class="cover none"><span>' + L("Titelbild", "Cover") + "</span></span>") +
+    '<button type="button" class="calnum' + (n > MAX ? " over" : "") + '" data-calview="1">' + n + "<small>" + (n > MAX ? L((n - MAX) + " zu viel", (n - MAX) + " too many") : L("von " + MAX + " Türchen", "of " + MAX + " doors")) + "</small></button>" +
     '<span class="bar"><span class="bh"><span><b>' + n + "/" + MAX + "</b> " + L("Türchen", "doors") + "</span><span>" + (cv ? L("Titelbild ✓", "cover ✓") : L("kein Titelbild", "no cover")) + '</span></span><span class="bg">' + Array.from({length: MAX}, (_, k) => "<u" + (k < n ? ' class="f"' : "") + "></u>").join("") + "</span></span>";
-  $("cal").classList.toggle("on", F.fin);
-  $("cal").setAttribute("aria-label", L("Türchen: " + n + " von " + MAX + ", Titelbild " + (cv ? "gewählt" : "fehlt"), "Doors: " + n + " of " + MAX + ", cover " + (cv ? "chosen" : "missing")));
+  $("cal").querySelector(".calnum").setAttribute("aria-label", L("Türchen zeigen: " + n + " von " + MAX + ", Titelbild " + (cv ? "gewählt" : "fehlt"), "Show the doors: " + n + " of " + MAX + ", cover " + (cv ? "chosen" : "missing")));
 }
 /* Wandkalender: oben die 13 Seiten (Titel und Monate), je mit dem ersten Foto und wie viele Plätze voll sind */
 function wallBar() {
   const w = wp(), pages = w ? w.pages : [], used = pg => pg ? pg.slots.slice(0, pg.n).filter(Boolean) : [];
   const np = pages.reduce((a, pg) => a + used(pg).length, 0), nt = pages.reduce((a, pg) => a + (pg ? pg.n : 0), 0);
-  $("cal").innerHTML = '<span class="slots wall">' + pages.map(pg => { const u = used(pg), p = u[0] && byName.get(u[0].f); return '<span class="slot' + (u.length >= pg.n ? " full" : "") + '" title="' + esc(pageName(pg.m)) + ": " + u.length + "/" + pg.n + '">' + (p ? '<img loading="lazy" src="' + url("thumbs", p) + '" alt="">' : "") + "<b>" + esc(pageShort(pg.m)) + "</b></span>"; }).join("") + "</span>" +
-    '<span class="calnum">' + np + "<small>" + L("von " + nt + " Fotos", "of " + nt + " photos") + "</small></span>" +
+  $("cal").innerHTML = '<span class="slots wall">' + pages.map(pg => { const u = used(pg), p = u[0] && byName.get(u[0].f); return '<button type="button" tabindex="-1" class="slot' + (u.length >= pg.n ? " full" : "") + '" data-page="' + pg.m + '" title="' + esc(pageName(pg.m)) + ": " + u.length + "/" + pg.n + '">' + (p ? '<img loading="lazy" src="' + url("thumbs", p) + '" alt="">' : "") + "<b>" + esc(pageShort(pg.m)) + "</b></button>"; }).join("") + "</span>" +
+    '<button type="button" class="calnum" data-calview="1">' + np + "<small>" + L("von " + nt + " Fotos", "of " + nt + " photos") + "</small></button>" +
     '<span class="bar"><span class="bh"><span><b>' + np + "/" + nt + "</b> " + L("Fotos", "photos") + '</span></span><span class="bg">' + pages.map(pg => "<u" + (used(pg).length >= (pg ? pg.n : 1) ? ' class="f"' : "") + "></u>").join("") + "</span></span>";
-  $("cal").classList.toggle("on", F.fin);
-  $("cal").setAttribute("aria-label", L("Seiten: " + np + " von " + nt + " Fotos", "Pages: " + np + " of " + nt + " photos"));
+  $("cal").querySelector(".calnum").setAttribute("aria-label", L("Seiten zeigen: " + np + " von " + nt + " Fotos", "Show the pages: " + np + " of " + nt + " photos"));
 }
 /* Export: gold, sobald 24 Türchen und ein Titelbild da sind, sonst nur umrandet mit dem, was noch fehlt. Öffnen geht immer. */
 function exportBtn() {
