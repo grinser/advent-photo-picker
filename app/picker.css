@@ -338,3 +338,4 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 #cal .slots.wall .slot b{left:0;right:0;bottom:0;border-radius:0;text-align:center;background:rgba(255,255,255,.88);color:#1b1505;border-top:2px solid #c4302b;font-size:8px;text-transform:uppercase}
 #cal.wall .bg{grid-template-columns:repeat(13,1fr)}
 @media (max-width:800px){ #sProj{max-width:7.5em;padding:4px 6px} }
+#hrow h1{font-size:0;margin:0;gap:0}  /* die Projektwahl daneben nennt schon den Namen; das Logo bleibt */
