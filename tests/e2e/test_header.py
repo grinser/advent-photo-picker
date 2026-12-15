@@ -99,7 +99,7 @@ def test_phone_calendar_bar_uses_the_row(picker):
     page = picker.page
     page.set_viewport_size({"width": 390, "height": 844})
     picker.open()
-    assert box(picker, "#cal")["width"] > 250
+    assert box(picker, "#cal")["width"] > 200
 
 
 def test_keyboard_keeps_focus_on_a_month(picker):

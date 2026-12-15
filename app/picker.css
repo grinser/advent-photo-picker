@@ -268,3 +268,73 @@ header{display:grid;gap:8px;padding:10px 16px}
   #gpFoot #tsz{justify-content:center} #gpFoot #tszR{flex:1;width:auto} #gpFoot .tszb{width:44px;height:44px}
   #gpFoot[hidden]{display:none}
 }
+/* ---------- Wandkalender: Projektwahl, Seiten, Plätze, Vorschläge ---------- */
+#sProj{font-weight:600}
+.t .bd .adv,.fr .adv{background:#b3342c;color:#fff7e0;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
+.fr .adv{position:absolute;left:6px;top:6px}
+/* Seiten-Editor: links die Seite (bleibt beim Scrollen stehen), rechts die Vorschläge für den gewählten Rahmen */
+.wed{display:grid;grid-template-columns:minmax(300px,440px) 1fr;gap:22px;align-items:start}
+.wleft{position:sticky;top:calc(var(--hdh,90px) + 10px);max-height:calc(100vh - var(--hdh,90px) - 60px);overflow:auto;padding:8px;margin:-8px;scrollbar-width:thin}
+.wpgh{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap} .wpgh h3{flex:1;margin:0;text-align:center;font-size:18px;min-width:8em}
+.wpgh .nav{width:36px;height:36px;border-radius:50%;padding:0;font-size:18px} .wpgh select{min-width:0;max-width:100%}
+.wmode{display:none;margin:0 0 8px;background:var(--pn);border:1px solid var(--ln);border-radius:var(--r-box,14px);padding:5px 12px;font-size:13px}
+.wmode.on{display:block} .wmode svg{width:15px;height:15px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet{position:relative;display:block;aspect-ratio:210/297;background:#fff;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.sheet.big{width:min(100%,calc((100vh - var(--hdh,90px) - 330px) * 210 / 297));min-width:240px;margin:0 auto}
+.sheet .calgrid{position:absolute;left:4%;right:4%;bottom:3%;background:repeating-linear-gradient(90deg,#e8e2d8 0 2px,transparent 2px 14.28%),repeating-linear-gradient(0deg,#e8e2d8 0 1px,transparent 1px 25%);border-top:2px solid #c4302b;opacity:.8;pointer-events:none}
+.sheet .fr{position:absolute;overflow:hidden;background:#ddd;border-radius:2px;cursor:pointer;container-type:size}
+.sheet .fr img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;user-select:none}
+.sheet .fr.empty{background:#f4f4f4;outline:2px dashed #bbb;outline-offset:-2px;display:grid;place-items:center} .fr .plus{color:#999;font-size:24px}
+.sheet .fr.ghost{outline:2px dashed #777;outline-offset:-2px} .fr.ghost img{opacity:.55;filter:saturate(.7)}
+.fr .gl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.65);color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
+.fr.gone{display:grid;place-items:center;text-align:center;font-size:12px;color:#555;padding:4px}
+.sheet.big .fr.tgt{box-shadow:0 0 0 2px #fff,0 0 0 6px var(--ac);z-index:2}
+.fr .no{position:absolute;left:6px;bottom:6px;background:var(--ac);color:#1b1505;border-radius:999px;font:700 12px system-ui;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px}
+.fr:has(.qbar) .no{bottom:34px}
+.fr.crop{cursor:move;touch-action:none;z-index:3}
+.fr .gr{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;font-size:12px;padding:2px 8px;cursor:grab}
+.fr .x{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:13px;display:none}
+.fr:hover .x{display:block} @media (hover:none){.fr .x{display:block}}
+.fr[draggable=true]{cursor:grab} .fr.dragging{opacity:.4}
+.fr .warn,.wc .warn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(26px,30cqmin,120px);line-height:1;color:#e53935;text-shadow:0 0 3px #fff,0 0 8px rgba(0,0,0,.6);pointer-events:none}
+.fr .wtint{position:absolute;inset:0;background:rgba(229,57,53,.22);box-shadow:inset 0 0 0 4px #e53935;pointer-events:none}
+.fr .qbar{position:absolute;left:0;right:0;bottom:0;padding:5px 8px;font:700 13px system-ui;text-align:center;pointer-events:none}
+.fr .qbar .st{display:none} @container (max-width:300px){.fr .qbar .lt{display:none}.fr .qbar .st{display:inline}}
+.qbar.q1,.wc .qb.q1{background:#f6a04d;color:#2a1600} .qbar.q0,.wc .qb.q0{background:#e53935;color:#fff}
+body.wdnd .sheet.big .fr::after{content:attr(data-drop);position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:#fff;background:rgba(0,0,0,.25);pointer-events:none}
+body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-shadow:0 0 0 3px #fff,0 0 0 7px var(--ac)}
+/* schwebende Leiste unter dem gewählten Rahmen: verkleinern, vergrößern, Prozent, zurücksetzen, herausnehmen */
+.ftb{position:absolute;display:flex;gap:2px;align-items:center;background:var(--pn);border:1px solid var(--ln);border-radius:var(--r-box,14px);padding:3px;box-shadow:0 4px 14px rgba(0,0,0,.55);z-index:6;white-space:nowrap}
+.ftb button{border:0;background:none;color:var(--tx);width:44px;height:40px;border-radius:10px;padding:0;display:grid;place-items:center}
+.ftb button:hover,.ftb button:focus-visible{background:var(--btn)}
+.ftb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ftb i{color:var(--mu);font:600 12px system-ui;padding:0 6px;font-style:normal;min-width:44px;text-align:center}
+.over{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap} .over .ovs{position:relative;width:64px;height:48px;border-radius:4px;overflow:hidden;background:#ddd}
+.over .ovs img{width:100%;height:100%;object-fit:cover} .over .ovs .x{display:block;width:22px;height:22px;top:2px;right:2px}
+.wacts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;align-items:center} .wacts .hint{flex:1;min-width:14em;margin:0}
+.wrh{display:flex;flex-wrap:wrap;align-items:center;gap:8px} .wrh h3{margin:0;font-size:15px;color:var(--ac);flex:1}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,170px),1fr));gap:10px;align-items:start}
+.wc{position:relative;padding:0;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;container-type:inline-size}
+.wc img{width:100%;height:100%;object-fit:cover;display:block}
+.wc.cur{border-color:var(--tx)}
+.wc .crop{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5);outline:1px dashed rgba(255,255,255,.8);pointer-events:none}
+.wc .ok{position:absolute;left:6px;top:6px;background:var(--tx);color:var(--bg);border-radius:6px;font-size:12px;font-weight:700;padding:1px 7px}
+.wc .nbm{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;font-size:11px;padding:1px 6px}
+.wc .cut{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.7);color:#fff;border-radius:6px;font-size:11px;padding:1px 6px}
+.wc .qb{position:absolute;right:6px;bottom:6px;border-radius:6px;font:700 12px system-ui;padding:2px 7px;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+/* alle Seiten */
+.wov{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.wovp{display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:8px;border-radius:var(--r-box,14px);text-align:left}
+.wovp.here{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)} .wovp small{color:var(--mu)}
+.sheet.mini .fr{cursor:inherit} .sheet.mini .fr.empty{outline-width:1px}
+@media (max-width:800px){.wed{grid-template-columns:1fr}.wleft{position:static}}
+/* Wandkalender: Monatsseite als kleines Kalenderblatt statt Türchen (Kachel und Monatsleiste) */
+.t .door.cal,body.festive .t.fin .door.cal{width:32px;height:32px;border:0;border-radius:4px;background:#fff;color:#1b1505;box-shadow:0 1px 4px rgba(0,0,0,.5);border-top:8px solid #c4302b;font-size:10px;letter-spacing:.3px;text-transform:uppercase;padding:0}
+.t .door.cal.off{background:rgba(255,255,255,.85);color:#555;font-size:16px}
+.mo .cal{display:inline-block;width:11px;height:12px;margin-right:4px;vertical-align:-1px;background:#fff;border-radius:2px;border-top:3px solid #c4302b}
+
+/* Wandkalender im Kopf: 13 Seiten (Titel und Monate) statt 24 Türchen */
+#cal .slots.wall{grid-template-columns:repeat(13,32px);grid-auto-rows:44px}
+#cal .slots.wall .slot b{left:0;right:0;bottom:0;border-radius:0;text-align:center;background:rgba(255,255,255,.88);color:#1b1505;border-top:2px solid #c4302b;font-size:8px;text-transform:uppercase}
+#cal.wall .bg{grid-template-columns:repeat(13,1fr)}
+@media (max-width:800px){ #sProj{max-width:7.5em;padding:4px 6px} }

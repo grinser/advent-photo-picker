@@ -66,6 +66,7 @@ document.addEventListener("click", e => {
     if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); refocus($("pvlist"), renderPv); }
     return;
   }
+  if (isWall() && F.fin && e.target.closest("#main") && wallClick(e)) return;
   const t = e.target.closest(".t");
   if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
   /* Monate, Orte und Personen werden neu gezeichnet: mit der Tastatur bedient, bekommt der neue Knopf den Fokus zurück */
@@ -96,6 +97,15 @@ $("lCrop").value = cropMode; $("lCrop").onchange = e => { setCrop(e.target.value
 $("lbimg").addEventListener("load", drawCrop); window.addEventListener("resize", drawCrop);
 $("lFin").onclick = () => toggleFin(cur); let dragDoor = null;
 const clearSwap = () => document.querySelectorAll("#main .t.swap, #main .t.dragging").forEach(el => { el.classList.remove("swap", "dragging"); delete el.dataset.swap; });
+$("main").addEventListener("dragstart", e => { if (isWall()) { wallDragStart(e); return; } });
+$("main").addEventListener("dragover", e => { if (isWall()) wallDragOver(e); });
+$("main").addEventListener("drop", e => { if (isWall()) wallDrop(e); });
+$("main").addEventListener("dragend", () => { if (isWall()) wallDragEnd(); });
+$("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, t.value); t.blur(); } });
+$("sProj").insertAdjacentHTML("beforeend", '<option value="' + WID + '">' + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + "</option>");
+$("sProj").onchange = e => { setProject(e.target.value); e.target.blur(); };
+$("bNoAdv").onclick = () => { F.noadv = !F.noadv; render(); };
+$("lPage").onchange = e => { const v = e.target.value; e.target.blur(); if (cur && v !== "") wallPlace(cur, +v); };
 $("main").addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".t.fin"); if (!t || !F.fin || !door.size) return; dragDoor = P[+t.dataset.i]; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragDoor.f); });
 $("main").addEventListener("dragover", e => {
   if (!dragDoor) return; const t = e.target.closest(".t.fin"), q = t && P[+t.dataset.i];
@@ -111,7 +121,7 @@ $("main").addEventListener("drop", e => {
 $("main").addEventListener("dragend", () => { dragDoor = null; clearSwap(); });
 document.addEventListener("click", e => { if (e.target.id === "unpin") { S.pin = {}; save(); calcDoors(); render(); toast(L("Alle Türchen wieder nach Datum.", "All doors are ordered by date again.")); } });
 $("lDoor").onchange = e => { e.target.blur(); if (cur) pinDoor(cur, +e.target.value); }; $("lCov").onclick = () => toggleCover(cur); $("lBack").onclick = backToVis;
-$("exAll").onclick = () => { sel.forEach(f => fin.add(f)); save(); render(); openEx(); };
+$("exAll").onclick = () => { if (isWall()) return; sel.forEach(f => fin.add(f)); save(); render(); openEx(); };
 $("sSort").onchange = e => { F.sort = e.target.value; render(); };
 $("sPlace").onchange = e => { F.place = e.target.value; render(); };
 $("lSel").onclick = () => toggleSel(cur); $("lRej").onclick = () => toggleRej(cur);
@@ -122,7 +132,7 @@ $("skip").onclick = () => { if (!gc || !vis.includes(gc)) gc = vis[0] || null; m
 $("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
 $("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
 $("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(toV2(state(), V2), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
-$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) V2 = mergeV2(V2, j0); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
+$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) { V2 = mergeV2(V2, j0); V2.active = ACTIVE; wallOk = false; } save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || (e.target.tagName === "SELECT" && e.key !== "Escape")) return;
@@ -133,6 +143,7 @@ document.addEventListener("keydown", e => {
   if (!$("ex").hidden) { if (e.key === "Escape") $("ex").hidden = true; return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if ((e.key === "Enter" || e.key === " ") && e.target.tagName === "BUTTON") return;  /* ein Knopf mit Fokus macht, was er sagt */
+  if (!cur && isWall() && F.fin && wallKey(e)) return;
   if (e.key === "n" || e.key === "N") { nextUnseen(); return; }
   if (!cur) {
     const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
@@ -160,7 +171,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "f" || e.key === "F") toggleFin(cur);
   else if (e.key === "t" || e.key === "T") toggleCover(cur);
   else if (e.key === "b" || e.key === "B") backToVis();
-  else if (e.key === "z" || e.key === "Z") { const o = ["a", "", "d", "q", "h"]; setCrop(o[(o.indexOf(cropMode) + 1) % o.length]); }
+  else if ((e.key === "z" || e.key === "Z") && !isWall()) { const o = ["a", "", "d", "q", "h"]; setCrop(o[(o.indexOf(cropMode) + 1) % o.length]); }
   else if ("1234".includes(e.key)) { tab = ["n", "m", "p", "pe"][+e.key - 1]; lbStrip(); }
 });
 $("exCopy").textContent = L("Befehl kopieren", "Copy command");

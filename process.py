@@ -75,10 +75,16 @@ def work(name):
                 r["la"], r["lo"] = round(la, 5), round(lo, 5)
         except Exception:
             pass
+        # size of the original (upright), before draft() shrinks a large JPEG: the wall calendar computes print dpi from it
+        ow, oh = im.size
+        if ex.get(274) in (5, 6, 7, 8):
+            ow, oh = oh, ow
         if im.format == "JPEG":
             im.draft("RGB", (2400, 2400))
         im = ImageOps.exif_transpose(im).convert("RGB")
-        r["w"], r["h"] = im.size
+        if (im.size[0] > im.size[1]) != (ow > oh) and im.size[0] != im.size[1]:   # rotated on decode (HEIC, late EXIF)
+            ow, oh = oh, ow
+        r["w"], r["h"] = ow, oh
         im.thumbnail((1600, 1600), Image.LANCZOS)
         if "/" in name:   # photo from a subfolder: previews mirror the folders
             for d in ("prev", "thumbs"): os.makedirs(os.path.join(OUT, d, os.path.dirname(name)), exist_ok=True)
@@ -128,7 +134,33 @@ def photo_files(src=None, prefix=""):
             if os.path.splitext(f)[1].lower() in EXT and not f.startswith("._"):
                 yield prefix + (f if rel == "." else rel + "/" + f)
 
+def sizes():
+    """--sizes: only update the pixel size of photos read by an older version (it stored the size of the shrunk copy).
+    Reads the image header, no decoding, no faces: person groups and names stay as they are."""
+    if not os.path.exists(RES): sys.exit("Nothing to update yet. Run  python process.py  first.")
+    rows, n, t0 = [], 0, time.time()
+    lines = open(RES).read().splitlines()
+    for i, l in enumerate(lines):
+        try: r = json.loads(l)
+        except Exception: rows.append(l); continue
+        if r.get("w") and not r.get("err") and not r.get("skip"):
+            try:
+                with Image.open(source_path(r["f"], SRC, EXTRA)) as im:
+                    ow, oh = im.size
+                    if im.getexif().get(274) in (5, 6, 7, 8): ow, oh = oh, ow
+                if (r["w"] > r["h"]) != (ow > oh) and ow != oh and r["w"] != r["h"]: ow, oh = oh, ow   # keep the orientation measured on decode
+                if (ow, oh) != (r["w"], r["h"]): r["w"], r["h"] = ow, oh; n += 1
+            except Exception:
+                pass
+        rows.append(json.dumps(r))
+        if i % 200 == 0: progress(i + 1, len(lines), t0, time.time())
+    tmp = RES + ".tmp"
+    open(tmp, "w").write("\n".join(rows) + "\n"); os.replace(tmp, RES)
+    print("\nUpdated the size of %d of %d photos. Next:  python build.py" % (n, len(lines)))
+
 def main():
+    if "--sizes" in sys.argv[1:]:
+        sizes(); return
     need_models("yunet.onnx", "sface.onnx")
     for d in ("prev", "thumbs", "work"): os.makedirs(os.path.join(OUT, d), exist_ok=True)
     saved = os.path.join(OUT, "work", "photos.txt")

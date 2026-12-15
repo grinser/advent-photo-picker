@@ -1,0 +1,185 @@
+"""Page editor of the wall calendar (app/wallpage.js): suggestions, keys, drag and drop, crop in the frame."""
+from tests.e2e.conftest import DEMO_KEY2
+from tests.e2e.test_wall import WID, advent, frame, go_page, pages, to_wall
+
+
+def slots(picker, m):
+    return [s and s["f"] for s in pages(picker)[m]["slots"]]
+
+
+def test_empty_frames_are_prefilled_and_accepted_as_a_page(picker):
+    before = to_wall(picker)
+    go_page(picker, 4)
+    n = picker.page.evaluate("() => wp().pages[4].n")
+    ghosts = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4]).slice(0, wp().pages[4].n)")
+    assert picker.page.locator(".sheet.big .fr.ghost").count() == sum(1 for g in ghosts if g) > 0
+    assert len(set(g for g in ghosts if g)) == sum(1 for g in ghosts if g)   # no photo twice on a page
+    assert not any(slots(picker, 4))                                            # suggestions are not saved
+    picker.page.click("[data-wacc]")
+    assert slots(picker, 4)[:n] == ghosts
+    assert advent(picker) == before
+
+
+def test_keys_walk_the_grid_and_the_suggestion_follows(picker):
+    before = to_wall(picker)
+    go_page(picker, 4)
+    picker.page.evaluate("() => wSetK(0)")
+    first = picker.page.evaluate("() => vis[WE.alt].f")
+    picker.page.keyboard.press("ArrowRight")
+    second = picker.page.evaluate("() => vis[WE.alt].f")
+    assert second != first and picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[0]") == second
+    picker.page.keyboard.press("Enter")                       # accept: frame 1 gets it, the next empty frame is chosen
+    assert slots(picker, 4)[0] == second and picker.page.evaluate("() => WE.k") == 1
+    picker.page.keyboard.press("3")
+    assert picker.page.evaluate("() => WE.k") == 2
+    picker.page.keyboard.press("PageDown")
+    assert picker.page.evaluate("() => WE.m") == 5
+    picker.page.keyboard.press("]")
+    assert picker.page.evaluate("() => WE.m") == 6
+    picker.page.keyboard.press("Escape")
+    assert picker.page.locator(".wovp").count() == 13
+    picker.page.locator('.wovp[data-wpg="4"]').click()
+    assert picker.page.evaluate("() => WE.m") == 4
+    picker.page.keyboard.press("1")
+    picker.page.keyboard.press("Delete")
+    assert slots(picker, 4)[0] is None
+    picker.page.focus("#bAll")                                 # focus in the header: Delete and A do nothing here
+    picker.page.keyboard.press("a")
+    picker.page.keyboard.press("Delete")
+    assert slots(picker, 4)[1] == second or slots(picker, 4)[1] is None
+    assert advent(picker) == before
+
+
+def test_enter_never_replaces_a_placed_photo_by_itself(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    n = picker.page.evaluate("() => wp().pages[4].n")
+    picker.page.click("[data-wacc]")
+    full = slots(picker, 4)[:n]
+    assert all(full)
+    for _ in range(3):
+        picker.page.keyboard.press("Enter")
+    assert slots(picker, 4)[:n] == full
+    picker.page.keyboard.press("ArrowRight")                   # moving the mark first makes Enter replace
+    picker.page.keyboard.press("Enter")
+    assert slots(picker, 4)[:n] != full and sum(1 for f in slots(picker, 4)[:n] if f) == n
+
+
+def test_click_a_suggestion_frame_to_take_it_and_f_in_the_large_view(picker):
+    before = to_wall(picker)
+    go_page(picker, 4)
+    g1 = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[1]")
+    frame(picker, 1).click()                                   # choose the frame
+    frame(picker, 1).click()                                   # take its suggestion
+    assert slots(picker, 4)[1] == g1
+    picker.page.evaluate("() => wSetK(2)")
+    f = picker.page.evaluate("() => vis[3].f")
+    picker.page.evaluate("() => { WE.alt = 3; WE.moved = true; }")
+    picker.page.keyboard.press(" ")                            # large view of the marked photo
+    assert picker.page.evaluate("() => cur && cur.f") == f
+    picker.page.keyboard.press("f")                            # F puts it into the chosen frame, not on its own month
+    assert slots(picker, 4)[2] == f
+    picker.page.keyboard.press("Escape")
+    assert advent(picker) == before
+
+
+def test_drag_a_photo_into_a_frame_and_swap_with_the_grip(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    f = picker.page.evaluate("() => vis[2].f")
+    picker.page.drag_and_drop(".wgrid .wc >> nth=2", '.sheet.big .fr[data-k="1"]')
+    assert slots(picker, 4)[1] == f
+    picker.page.evaluate("() => wSetK(1)")
+    assert frame(picker, 1).get_attribute("class").split().count("crop") == 1
+    g0 = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[0]")
+    picker.page.drag_and_drop('.sheet.big .fr[data-k="1"] .gr', '.sheet.big .fr[data-k="0"]')
+    s = slots(picker, 4)
+    assert s[0] == f and s[1] is None
+    assert picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[1]") == g0   # the suggestion moved over
+
+
+def test_crop_in_the_frame_pans_zooms_warns_and_survives_reload(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.select_option("select[data-lay]", "m1")       # one big frame: low resolution shows quickly
+    picker.page.evaluate("() => wSetK(0)")
+    low = picker.page.evaluate("() => vis.reduce((a, p) => slotDpi(p, LAYOUTS.m1.r[0]) < slotDpi(a, LAYOUTS.m1.r[0]) ? p : a).f")
+    picker.page.evaluate("f => wallPut(byName.get(f), 4, 0)", low)
+    fr = frame(picker, 0)
+    assert "crop" in fr.get_attribute("class") and picker.page.locator(".ftb").count() == 1
+    b = fr.bounding_box()
+    picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    picker.page.mouse.down()
+    picker.page.mouse.move(b["x"] + b["width"] / 2 + 2 * b["width"], b["y"] + b["height"] / 2 - 30, steps=6)
+    picker.page.mouse.up()
+    s = pages(picker)[4]["slots"][0]
+    assert s["x"] == 0 and s["y"] > 50 and s.get("z", 1) == 1     # dragged to the right: the left edge shows
+    assert "object-position:0% " in frame(picker, 0).locator("img").get_attribute("style")
+    picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    picker.page.mouse.wheel(0, -200)
+    picker.page.wait_for_function("k => JSON.parse(localStorage.getItem(k)).projects['wall-2027'].pages[4].slots[0].z > 1.2", arg=DEMO_KEY2)
+    for _ in range(20):
+        picker.page.click('.ftb [data-wz="1"]')
+    s = pages(picker)[4]["slots"][0]
+    assert s["z"] == 3
+    lv = picker.page.evaluate("() => { const s = wp().pages[4].slots[0]; return dpiLevel(effDpi(byName.get(s.f), LAYOUTS.m1.r[0], s)); }")
+    assert lv < 2 and frame(picker, 0).locator(f".qbar.q{lv}").count() == 1
+    assert frame(picker, 0).locator(".warn").count() == (1 if lv == 0 else 0)
+    picker.page.reload()
+    assert pages(picker)[4]["slots"][0] == s
+    go_page(picker, 4)
+    picker.page.evaluate("() => wSetK(0)")
+    picker.page.click('.ftb [data-wz="0"]')                  # reset: back to the faces (or the middle), zoom 1
+    fp = picker.page.evaluate("f => facePos(byName.get(f), LAYOUTS.m1.r[0])", low)
+    assert pages(picker)[4]["slots"][0] == {"f": low, **(fp or {})}
+    picker.page.click(".ftb [data-unslot]")
+    assert slots(picker, 4)[0] is None
+
+
+def test_wheel_scrolls_the_page_until_the_frame_is_clicked(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.click("[data-wacc]")
+    picker.page.evaluate("() => wSetK(0)")
+    fr = frame(picker, 0)
+    b = fr.bounding_box()
+    picker.page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    picker.page.mouse.wheel(0, -200)
+    picker.page.wait_for_timeout(300)
+    assert "z" not in pages(picker)[4]["slots"][0]
+    before = pages(picker)[4]["slots"][0]
+    fr.click()                                                 # a click without moving stores no crop
+    assert pages(picker)[4]["slots"][0] == before
+    picker.page.mouse.wheel(0, -200)
+    picker.page.wait_for_function("() => wp().pages[4].slots[0].z > 1.2")
+
+
+def test_varied_layouts_never_repeat_and_keep_pages_with_photos(picker):
+    to_wall(picker)
+    go_page(picker, 3)
+    picker.page.locator(".wc").first.click()
+    lay3 = pages(picker)[3]["lay"]
+    picker.page.keyboard.press("Escape")
+    picker.page.click("[data-wlays]")
+    lays = [p["lay"] for p in pages(picker)]
+    assert lays[3] == lay3
+    assert all(lays[m] != lays[m + 1] for m in range(1, 12)), lays
+    assert len(set(lays[1:])) >= 4
+    assert picker.raw()["active"] == WID
+
+
+def test_wide_group_photos_rank_lower_for_narrow_frames_and_sit_on_the_faces(picker):
+    to_wall(picker)
+    go_page(picker, 0)                                        # cover: one tall frame
+    r = picker.page.evaluate("() => LAYOUTS[wp().pages[0].lay].r[0]")
+    f = picker.page.evaluate("r => vis.find(p => p.w > p.h && facesFit(p, r)).f", r)
+    i0 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
+    # the same photo with faces across almost the whole width: they can't all fit the tall frame
+    picker.page.evaluate("f => { byName.get(f).fb = [0.05, 0.3, 0.95, 0.6]; WE.alt = 0; render(); }", f)
+    i1 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
+    assert i1 > i0
+    assert picker.page.locator(f'.wc[data-wc="{picker.page.evaluate("f => byName.get(f).i", f)}"] .cut').count() == 1
+    # faces on the left edge: the crop starts at the left when the photo is placed
+    picker.page.evaluate("f => { byName.get(f).fb = [0.0, 0.3, 0.2, 0.5]; wallPut(byName.get(f), 0, 0); }", f)
+    s = pages(picker)[0]["slots"][0]
+    assert s["f"] == f and s["x"] == 0

@@ -14,7 +14,8 @@
 <button id="skip" data-en="Skip to the photos">Zu den Fotos springen</button>
 <header id="hd">
   <div class="row" id="hrow">
-    <h1 data-en="Advent calendar">Adventkalender</h1>
+    <h1 id="h1" data-en="Advent calendar">Adventkalender</h1>
+    <select id="sProj" title="Projekt wählen" data-en-title="Choose the project" aria-label="Projekt" data-en-aria="Project"><option value="advent" data-en="Advent calendar">Adventkalender</option></select>
     <button id="cal" title="Nur die Türchen und das Titelbild zeigen" data-en-title="Show only the doors and the cover"></button>
     <span class="grow"></span>
     <button id="bEx" title="Türchen und Titelbild exportieren" data-en-title="Export the doors and the cover"></button>
@@ -32,13 +33,14 @@
   <div class="row">
     <button id="bLook" title="Nur Bilder, auf denen alle bewerteten Personen die Augen offen haben und zur Kamera schauen" data-en-title="Only photos where everyone who was rated has open eyes and looks at the camera" data-en="👁 Looking at the camera">👁 Blick zur Kamera</button>
     <button id="bNew" title="Bilder ausblenden, die du schon in der Großansicht angesehen hast" data-en-title="Hide photos you have already opened" data-en="Unseen only">Nur ungesehene</button>
+    <button id="bNoAdv" hidden title="Fotos ausblenden, die schon Türchen oder Titelbild im Adventkalender sind" data-en-title="Hide photos that are already doors or the cover in the Advent calendar" data-en="Not in Advent">Nicht im Advent</button>
     <button id="bNoPe" title="Nur Bilder, auf denen kein Gesicht erkannt wurde. Personen von hinten oder weit weg können trotzdem dabei sein." data-en-title="Only photos where no face was found. People seen from behind or far away can still show up." data-en="No faces">Ohne Gesichter</button>
   </div>
 </div>
 <div class="pop" id="gp" hidden>
   <div class="row" id="gpFoot" hidden><span class="hint" id="tszLab" data-en="Tile size, or two fingers in the gallery">Kachelgröße, oder zwei Finger in der Galerie</span></div>
   <div class="row"><button id="bOut" data-en="Show sorted-out photos" title="Unscharfe, dunkle, doppelte Bilder und Screenshots" data-en-title="Blurry and dark photos, duplicates and screenshots">Aussortierte anzeigen</button><button id="bRej" data-en="Show rejected">Abgelehnte anzeigen</button></div>
-  <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option></select></label>
+  <div class="row"><label><span data-en="Sort">Sortierung</span> <select id="sSort"><option value="t" data-en="Time">Zeit</option><option value="s" data-en="Quality">Qualität</option><option value="r" data-en="Recommended">Empfohlen</option></select></label>
     <button id="bTheme" title="Festliches Design an/aus" data-en-title="Festive theme on/off" data-en="🎄 Theme">🎄 Design</button><button data-pv="1" data-en="Edit people …">Personen bearbeiten …</button><button data-plv="1" data-en="Edit places …">Orte bearbeiten …</button><button id="bLang">English</button></div>
 </div>
 <div id="wrap">
@@ -76,7 +78,7 @@
     <div id="lbinfo"></div>
     <div class="row">
       <button id="lSel" class="pri">☆ In die Vorauswahl</button>
-      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden aria-label="Türchennummer" data-en-aria="Door number"></select>
+      <button id="lFin">Zum Türchen machen</button><select id="lDoor" hidden aria-label="Türchennummer" data-en-aria="Door number"></select><select id="lPage" hidden aria-label="Seite" data-en-aria="Page"></select>
       <button id="lCov">Als Titelbild</button>
       <button id="lRej">✕ Ablehnen</button>
       <button id="lPrev">←</button><button id="lNext">→</button>
@@ -136,6 +138,8 @@
 <script src="app/lightbox.js"></script>
 <script src="app/export.js"></script>
 <script src="app/overviews.js"></script>
+<script src="app/wall.js"></script>
+<script src="app/wallpage.js"></script>
 <script src="app/main.js"></script>
 </body>
 </html>

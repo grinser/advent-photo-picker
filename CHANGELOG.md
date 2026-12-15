@@ -22,6 +22,31 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   1, 2 and 3 switch between review, shortlist and doors in the gallery. The space bar no longer stars a photo: Enter
   or Space opens it, Space closes the large view again (like Quick Look), and . or S puts it on the shortlist. People and places have a "Mark" button, so
   merging works without a mouse.
+- A wall calendar next to the Advent calendar: choose the project at the top. Both share the shortlist, rejected and
+  seen photos. The Pages tab shows a cover page and 12 months, each with a layout of 1 to 4 photos, and suggests photos
+  from the shortlist of the same month. A click or F puts a photo on a page, T on the cover page; places swap by drag.
+  Photos in the Advent calendar are never suggested for a page. In the gallery they carry a badge ("Advent 7"), a
+  filter hides them, and you can still put one on a page by hand. The Advent calendar can't change
+  from the wall view. Exporting the pages comes later.
+- Wall calendar pages are A4 portrait with room for the calendar grid at the bottom. Each month offers nine layouts of 1
+  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two more of its own. Suggestions favour photos that match the shape of the next free frame and push photos that would print
+  poorly to the back.
+- A page editor for the wall calendar. The Pages tab shows one page large and, next to it, the shortlist for the chosen
+  frame, sorted by fit and with the part the frame would show. Empty frames are filled with the best free suggestion
+  (pale until you take it): accept the whole page, take one, or pick another photo. Arrow keys walk the photos, Enter
+  puts the marked one into the frame (a placed photo only after you moved the mark), F in the large view too, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
+  pages. Drag a photo onto a frame, or a frame onto another to swap them. "Vary layouts" gives empty pages layouts that
+  fit the portrait and landscape photos of their month, never the same one twice in a row.
+- Faces in the frame: `build.py` writes the area of all clear faces into `data.js` (run it again, no need for
+  `process.py`). A wide group photo whose faces don't all fit a narrow frame moves back in the suggestions and shows
+  "✂ faces"; a placed photo starts with its faces in the middle of the frame.
+- Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
+  the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
+  prints just enough an orange bar.
+- The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses. For photos read by
+  an older version, `python process.py --sizes` updates only the sizes (fast, no faces, person names stay), then run
+  `python build.py`.
+- Sort "Recommended": main people and faces first, bursts a little forward, blurry photos last.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it
   again. The position is saved per photo, separately for the door and the cover. The export still writes whole photos
   and lists every crop in `calendar-photos/crops.json`, which the recipe uses to fill the project file.
