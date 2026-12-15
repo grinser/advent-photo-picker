@@ -14,11 +14,14 @@ def test_calendar_bar_shows_the_doors_and_opens_them(picker):
     assert page.locator("#cal .slot").count() == 24
     assert picker.text("#cal .calnum").startswith(str(n))
     assert page.locator("#cal .cover:not(.none) img").count() == (1 if page.evaluate("() => !!cover") else 0)
-    page.click("#cal")
-    assert page.evaluate("() => F.fin") and page.locator("#cal.on").count() == 1
+    page.click("#cal .calnum")
+    assert page.evaluate("() => F.fin")
     assert picker.tiles() == n + (1 if page.evaluate("() => !!cover") else 0)  # the cover stands on top, also when it is a door
-    page.click("#cal")
-    assert not page.evaluate("() => F.fin")
+    page.click("#cal .calnum")
+    assert page.evaluate("() => F.fin")  # no toggling back and forth
+    f = page.get_attribute("#cal .slot.full >> nth=2", "data-lbf")
+    page.click("#cal .slot.full >> nth=2")  # a door picture opens that photo
+    assert page.locator("#lb").is_visible() and page.evaluate("() => cur.f") == f
 
 
 def test_export_button_says_what_is_missing(picker):

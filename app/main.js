@@ -31,7 +31,7 @@ document.addEventListener("focusin", e => {  /* Fokus, der trotzdem hinausrutsch
 function syncAria() {
   document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-expanded", !$(b.dataset.pop).hidden));
   document.querySelectorAll("[data-more]").forEach(b => b.setAttribute("aria-expanded", !$("mp").hidden && $("mp").dataset.row === b.dataset.more));
-  document.querySelectorAll("#cal, .tabs button:not(.exm), #months .mo, #places .pl, #persons .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme)").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
+  document.querySelectorAll(".tabs button:not(.exm), #months .mo, #places .pl, #persons .chip, #fp button, #gp button:not([data-pv]):not(#bLang):not(#bTheme)").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
   $("bTheme").setAttribute("aria-pressed", document.body.classList.contains("festive"));
   document.querySelectorAll("#tabs [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.classList.contains("on")));
 }
@@ -84,7 +84,9 @@ $("bRej").onclick = () => { F.rej = !F.rej; render(); };
 $("bLook").onclick = () => { F.look = !F.look; render(); };
 $("bNew").onclick = () => { F.unseen = !F.unseen; render(); };
 $("bNoPe").onclick = () => { F.nope = !F.nope; if (F.nope) { F.person = ""; F.look = false; } render(); };
-$("bFin").onclick = () => setView(F.fin ? "all" : "fin"); $("cal").onclick = () => setView(F.fin ? "all" : "fin");
+$("bFin").onclick = () => setView(F.fin ? "all" : "fin"); 
+/* Kalenderleiste oben: ein Bild öffnet dieses Foto groß, sonst zeigt ein Klick die Türchen (kein Hin- und Herschalten) */
+$("cal").onclick = e => { const b = e.target.closest("[data-lbf]"); if (b && byName.has(b.dataset.lbf)) { openLb(byName.get(b.dataset.lbf)); return; } if (!F.fin) setView("fin"); };
 $("sOri").onchange = e => { F.ori = e.target.value; render(); };
 $("sSrc").onchange = e => { F.src = e.target.value; render(); };
 if (EXTRA.length) {
