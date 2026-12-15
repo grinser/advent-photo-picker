@@ -29,8 +29,8 @@ const ICON = {  /* eigene SVG-Symbole: sehen überall gleich aus, kein Emoji */
 };
 
 /* Gesichter: fb = Bereich aller deutlichen Gesichter [links, oben, rechts, unten] als Anteile des Fotos (build.py).
-   Der Rahmen zeigt bei Zoom 1 den Anteil cw × ch des Fotos. Passen nicht alle Gesichter hinein, rückt das Foto in den
-   Vorschlägen nach hinten; gelegt wird es so, dass die Gesichter in der Mitte des Ausschnitts liegen. */
+   Der Rahmen zeigt bei Zoom 1 den Anteil cw × ch des Fotos. Passen nicht alle Gesichter hinein, steht das Foto in den
+   Vorschlägen hinter allen, deren Gesichter passen; gelegt wird es so, dass die Gesichter in der Mitte des Ausschnitts liegen. */
 const visFrac = (p, r) => { const a = rectAR(r), b = p.w / p.h; return b > a ? [a / b, 1] : [1, b / a]; };
 const facesFit = (p, r) => { if (!p.fb || !hasSize(p)) return true; const [cw, ch] = visFrac(p, r); return p.fb[2] - p.fb[0] <= cw + 0.01 && p.fb[3] - p.fb[1] <= ch + 0.01; };
 function facePos(p, r) {
@@ -47,7 +47,7 @@ function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
   return [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
-    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 1.2)])
+    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 20)])
     .sort((a, b) => b[1] - a[1] || a[0].t - b[0].t).map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
