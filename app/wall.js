@@ -86,7 +86,7 @@ function wallPlace(p, m) {
   else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
   wallChanged(p);
 }
-function wallRemove(m, k) { const w = wp(); if (!w || !w.pages[m].slots[k]) return; const p = byName.get(w.pages[m].slots[k].f); w.pages[m].slots[k] = null; wallChanged(p); }
+function wallRemove(m, k) { const w = wp(); if (!w || !w.pages[m].slots[k]) return; const p = byName.get(w.pages[m].slots[k].f); w.pages[m].slots[k] = null; delete WE.ghost[m]; wallChanged(p); }
 /* Aus dem Seiten-Editor geöffnet: F legt das Foto in den gewählten Rahmen, sonst auf die Seite seines Monats */
 const edTarget = () => isWall() && F.fin && !WE.ov && WE.m !== null ? {m: WE.m, k: WE.k} : null;
 function wallToggle(p, m) { const at = wallWhere(p.f), t = m === undefined ? edTarget() : null;
