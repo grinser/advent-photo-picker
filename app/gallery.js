@@ -47,6 +47,7 @@ function tileLabel(p) {
 }
 function render() {
   calcDoors();
+  document.body.classList.toggle("wpage", isWall() && F.fin);  /* Seiten-Editor: Monats-, Personen- und Ortszeilen filtern dort nichts, sie weichen dem Kalenderblatt */
   if (isWall() && F.fin) { $("main").innerHTML = renderPages(); $("first").hidden = true; gc = null; showTileStep(); head(); return; }  /* renderPages setzt vis: die Vorschläge des gewählten Rahmens */
   vis = P.filter(match);
   if (F.sort === "s") vis.sort((a, b) => b.s - a.s || a.t - b.t);

@@ -29,8 +29,8 @@ const ICON = {  /* eigene SVG-Symbole: sehen überall gleich aus, kein Emoji */
 };
 
 /* Gesichter: fb = Bereich aller deutlichen Gesichter [links, oben, rechts, unten] als Anteile des Fotos (build.py).
-   Der Rahmen zeigt bei Zoom 1 den Anteil cw × ch des Fotos. Passen nicht alle Gesichter hinein, rückt das Foto in den
-   Vorschlägen nach hinten; gelegt wird es so, dass die Gesichter in der Mitte des Ausschnitts liegen. */
+   Der Rahmen zeigt bei Zoom 1 den Anteil cw × ch des Fotos. Passen nicht alle Gesichter hinein, steht das Foto in den
+   Vorschlägen hinter allen, deren Gesichter passen; gelegt wird es so, dass die Gesichter in der Mitte des Ausschnitts liegen. */
 const visFrac = (p, r) => { const a = rectAR(r), b = p.w / p.h; return b > a ? [a / b, 1] : [1, b / a]; };
 const facesFit = (p, r) => { if (!p.fb || !hasSize(p)) return true; const [cw, ch] = visFrac(p, r); return p.fb[2] - p.fb[0] <= cw + 0.01 && p.fb[3] - p.fb[1] <= ch + 0.01; };
 function facePos(p, r) {
@@ -47,7 +47,7 @@ function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
   return [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
-    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 1.2)])
+    .map(p => [p, rankScore(p) + shapeFit(p, r) - (nbOf(p, pg.m) ? 0.7 : 0) - (hasSize(p) && dpiLevel(slotDpi(p, r)) === 0 ? 1 : 0) - (facesFit(p, r) ? 0 : 20)])
     .sort((a, b) => b[1] - a[1] || a[0].t - b[0].t).map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
@@ -187,7 +187,7 @@ function renderPages() {
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
     (list.length ? '<div class="wgrid">' + list.map((p, i) => candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
-  return title + h;
+  return h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };
 function wGo(m) { const w = wp(); if (!w) return; WE.m = (m + 13) % 13; WE.ov = false; WE.alt = 0; WE.moved = false; WE.armed = false; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); render(); window.scrollTo(0, 0); }
