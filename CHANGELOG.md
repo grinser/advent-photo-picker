@@ -15,6 +15,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Only one tab edits at a time. When another tab saves, an older tab covers itself and stops saving, so it can
+  never overwrite newer picks. It offers "Continue here" (loads the latest state) or, on purpose only, "Keep this
+  state".
 - Undo and redo for everything you pick: star, reject, doors, door numbers, cover, crop, names and merged people or
   places, and a loaded backup. Cmd+Z / Shift+Cmd+Z on a Mac, Ctrl+Z / Ctrl+Y on Windows, or ↶ ↷ in the status bar (Cmd+Y stays the browser history on a Mac). A
   short hint says what was undone. What you only looked at ("seen", filters, theme) is not undone. The steps last until
