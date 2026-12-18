@@ -10,6 +10,8 @@ const P = D.photos; P.forEach((p, i) => p.i = i);
 /* Beispielfotos je Person (rohe IDs aus build.py), damit Namen einen neuen Lauf überstehen: bis zu SIG_N Dateinamen, über
    alle Fotos der Person verteilt. Nur für Personen, die einen Namen, eine Rolle, eine Zusammenlegung oder Ausblenden haben. */
 const SIG_N = 40;
+/* hat jemand an den Personen gearbeitet (Namen, Rollen, Zusammenlegen, Ausblenden)? Dann lohnt es, Beispielfotos zu sichern */
+const hasPeopleWork = () => [S.names, S.roles, S.merge].some(o => o && typeof o === "object" && Object.keys(o).length) || (Array.isArray(S.hide) && S.hide.length > 0);
 function peopleSig(s) {
   const want = new Set(); [s.names, s.roles, s.merge].forEach(o => Object.keys(o || {}).forEach(k => want.add(+k))); Object.values(s.merge || {}).forEach(v => want.add(+v)); (s.hide || []).forEach(k => want.add(+k));
   const all = {}; P.forEach(p => (p.pe0 || p.pe).forEach(id => { if (want.has(id)) (all[id] = all[id] || []).push(p.f); }));
@@ -48,6 +50,8 @@ if (!isMap(S.roles) || (S.pver === D.pver && S.rpver !== D.pver)) S.roles = {}; 
 /* Personen neu berechnet (neue Fotos, neuer build.py-Lauf): Namen, Rollen, Ausblenden und Zusammenlegungen über die
    gespeicherten Beispielfotos jeder Person (people.sig) auf die neuen Gruppen übertragen; ohne sig wie bisher leeren */
 if (S.pver !== D.pver) { const m = remapPeople(S.sig); const tr = id => m.get(+id);
+  /* der alte Stand bleibt als people.old liegen: so lässt er sich später noch zuordnen, falls die Übernahme nicht klappt */
+  if (hasPeopleWork()) S.pold = {pver: S.pver, names: S.names, roles: S.roles, rpver: S.rpver, merge: S.merge, hide: S.hide, sig: S.sig};
   const names = {}, roles = {}, merge = {}, hide = [];
   if (m.size) {
     Object.keys(isMap(S.names) ? S.names : {}).forEach(k => { const n = tr(k); if (n !== undefined && !(n in names)) names[n] = S.names[k]; });
@@ -73,7 +77,7 @@ function cleanCp(o, has = f => byName.has(f)) { const r = Object.create(null); i
 function cleanPin(o, has = f => byName.has(f)) { const r = Object.create(null); if (isObj(o)) Object.keys(o).forEach(f => { const n = o[f]; if (has(f) && Number.isInteger(n) && n >= 1 && n <= MAX) r[f] = n; }); return r; }
 let keep = keepOf(S);
 let sel = new Set(arr(S.sel).filter(f => byName.has(f))), rej = new Set(arr(S.rej).filter(f => byName.has(f)));
-const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.covers[0] || "", kcover: cover ? keep.covers : keep.covers.slice(1), names: S.names, sig: peopleSig(S), roles: S.roles, rpver: D.pver, rules: S.rules, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, S.cp, keep.cp), pin: Object.assign({}, S.pin, keep.pin), seen: [...seen], last: lastSeen, kgen: S.kgen});
+const state = () => ({sel: [...sel, ...keep.sel], rej: [...rej, ...keep.rej], fin: [...fin, ...keep.fin], cover: cover || keep.covers[0] || "", kcover: cover ? keep.covers : keep.covers.slice(1), names: S.names, sig: peopleSig(S), pold: S.pold, roles: S.roles, rpver: D.pver, rules: S.rules, merge: S.merge, hide: S.hide, pl: S.pl, pver: S.pver, m0: S.m0, plain: !!S.plain, crop: cropMode, cp: Object.assign({}, S.cp, keep.cp), pin: Object.assign({}, S.pin, keep.pin), seen: [...seen], last: lastSeen, kgen: S.kgen});
 let seen = new Set(S.seen || []), lastSeen = S.last || "";
 /* Zwei Stufen: Vorauswahl (sel, beliebig viele) -> Finale (fin, Türchen) + ein Titelbild (cover). Das Finale darf mehr als 24
    Bilder haben (weiches Limit); nummeriert nach Datum wird erst bei höchstens 24, und der Export braucht genau 24. */
