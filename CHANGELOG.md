@@ -39,6 +39,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   for print, all faces in the frame. Your settings stay in the browser and "Defaults" brings back the values from
   `app/rules.js`, where the rules and their defaults live. Roles (child, parent) are set per person in the People dialog
   and stay in the browser too. The tooltip of each suggestion lists the rules that moved it.
+- Empty wall calendar pages get varied layouts by themselves (a rule you can switch off): never the same layout as the
+  page before or after, fitting the portrait and landscape photos of the month. A layout you choose yourself stays.
 - The page editor's header has two rows, so the arrows keep their place whatever the month's name.
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that

@@ -7,7 +7,7 @@
    wie object-position) und z (Zoom 1–3) im Platz. */
 /* moved: Markierung im Raster seit der Wahl des Rahmens bewegt (erst dann ersetzt Enter ein gelegtes Foto);
    armed: der Rahmen wurde angeklickt, erst dann zoomt das Mausrad (sonst scrollt es die Seite) */
-const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false, rules: false};
+const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false, rules: false, laid: false};
 const Z_MAX = 3;
 const isQuerR = r => rectAR(r) > 1.1, isHochR = r => rectAR(r) < 0.9;
 const shapeName = r => isQuerR(r) ? L("quer", "landscape") : isHochR(r) ? L("hoch", "portrait") : L("quadratisch", "square");
@@ -159,24 +159,37 @@ function swapK(m, a, b) {
 }
 /* Layouts abwechselnd: passend zur Mischung aus Hoch- und Querformaten der freien Fotos des Monats (±1), nie zweimal
    dasselbe hintereinander, oft benutzte seltener. Seiten mit gelegten Fotos behalten ihr Layout. */
-function autoLayouts() {
-  const w = wp(); if (!w) return; const ids = Object.keys(LAYOUTS).filter(id => LAYOUTS[id].k !== "c" && layN(id) >= 3), used = {}, placed = placedSet(w);
+/* Layouts der leeren Seiten verteilen: nie dasselbe wie die Seite davor oder danach, passend zu den Hoch- und
+   Querformaten des Monats, oft Benutztes nach hinten. Seiten mit Fotos bleiben. Gibt die Zahl geänderter Seiten zurück.
+   auto (Regel „layouts“, ohne Meldung): von Hand gewählte Layouts (lh) bleiben auch; nach dem ersten Lauf der Sitzung
+   ändert sich eine Seite nur noch, wenn sie dasselbe Layout hat wie ihr Nachbar. */
+function spreadLayouts(w, auto) {
+  const ids = Object.keys(LAYOUTS).filter(id => LAYOUTS[id].k !== "c" && layN(id) >= 3), used = {}, placed = placedSet(w);
+  const fixed = pg => pg.slots.some(Boolean) || (auto && pg.lh);
   let prev = "", n = 0;
   for (let m = 1; m <= 12; m++) {
-    const pg = w.pages[m];
-    if (pg.slots.some(Boolean)) { prev = pg.lay; used[pg.lay] = (used[pg.lay] || 0) + 1; continue; }
+    const pg = w.pages[m], next = m < 12 ? w.pages[m + 1].lay : "";
+    if (fixed(pg) || (auto && WE.laid && pg.lay !== prev && !(m < 12 && fixed(w.pages[m + 1]) && pg.lay === next))) { prev = pg.lay; used[pg.lay] = (used[pg.lay] || 0) + 1; continue; }
     const pool = [...sel].map(f => byName.get(f)).filter(p => p && hasSize(p) && !placed.has(p.f) && !fin.has(p.f) && cover !== p.f && [0, 1, 11].includes(nbOf(p, m)));
     const H = pool.filter(p => p.h > p.w).length, Q = pool.length - H;
-    const next = m < 12 && w.pages[m + 1].slots.some(Boolean) ? w.pages[m + 1].lay : "";  /* auch nicht wie die feste Seite danach */
+    const nx = m < 12 && fixed(w.pages[m + 1]) ? next : "";  /* auch nicht wie die feste Seite danach */
     let best = pg.lay, bs = -1e9;
     ids.forEach((id, i) => { const fr = LAYOUTS[id].r, hp = fr.filter(isHochR).length, hq = fr.filter(isQuerR).length;
-      const sc = -2 * (Math.max(0, hp - H) + Math.max(0, hq - Q)) + (fr.length === 4 ? 0.3 : 0) - (id === prev || id === next ? 5 : 0) - 0.8 * (used[id] || 0) + ((m * 7 + i * 3) % 5) * 0.01;
+      const sc = -2 * (Math.max(0, hp - H) + Math.max(0, hq - Q)) + (fr.length === 4 ? 0.3 : 0) - (id === prev || id === nx ? 5 : 0) - 0.8 * (used[id] || 0) + ((m * 7 + i * 3) % 5) * 0.01;
       if (sc > bs) { bs = sc; best = id; } });
-    if (best !== pg.lay) n++;
-    pg.lay = best; pg.n = layN(best); prev = best; used[best] = (used[best] || 0) + 1; delete WE.ghost[m];
+    if (best !== pg.lay) { n++; pg.lay = best; pg.n = layN(best); delete WE.ghost[m]; }
+    if (!auto) delete pg.lh;
+    prev = best; used[best] = (used[best] || 0) + 1;
   }
+  if (auto) WE.laid = true;
+  return n;
+}
+function autoLayouts() {
+  const w = wp(); if (!w) return; const n = spreadLayouts(w, false);
   wallChanged(); toast(n ? L("Layouts neu verteilt. Seiten mit Fotos bleiben, wie sie sind.", "Layouts redistributed. Pages with photos stay as they are.") : L("Die Layouts passen schon.", "The layouts already fit."));
 }
+/* Regel „layouts“: vor jedem Zeichnen des Editors, still; gespeichert wird nur, wenn sich etwas ändert */
+function autoLayoutsQuiet(w) { if (ruleIf("layouts") && !LOCKED && spreadLayouts(w, true)) save(); }
 
 /* ---------- Darstellung ---------- */
 function qualHtml(p, r, s) {
@@ -231,6 +244,7 @@ function renderPages() {
   document.documentElement.style.setProperty("--hdh", $("hd").offsetHeight + "px");
   const placed = placedSet(w), filled = w.pages.filter(pg => pg.slots.slice(0, pg.n).every(Boolean)).length;
   const title = "<h2>" + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + '<span class="n">' + filled + L(" von 13 Seiten voll · ", " of 13 pages full · ") + placed.size + L(" Fotos", " photos") + "</span></h2>";
+  autoLayoutsQuiet(w);
   if (WE.m === null) { const m = w.pages.findIndex(pg => pg.slots.slice(0, pg.n).some(s => !s)); WE.m = m < 0 ? 0 : m; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); }
   if (WE.ov) {
     return title + '<div class="wacts"><button data-wlays="1">✦ ' + L("Layouts abwechselnd vorschlagen", "Suggest varied layouts") + '</button><span class="hint">' + L("Leere Seiten bekommen ein Layout passend zu den Hoch- und Querformaten ihres Monats, nie zweimal dasselbe hintereinander.", "Empty pages get a layout that fits the portrait and landscape photos of their month, never the same one twice in a row.") + "</span></div>" +

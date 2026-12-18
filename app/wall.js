@@ -93,7 +93,7 @@ function wallToggle(p, m) { const at = wallWhere(p.f), t = m === undefined ? edT
   if (at && (m === undefined || at.m === m) && !(t && (at.m !== t.m || at.k !== t.k))) { wallRemove(at.m, at.k); return; }
   if (t) wallPut(p, t.m, t.k); else wallPlace(p, m !== undefined ? m : photoMonth(p)); }
 function wallLayout(m, id) {
-  const w = wp(); if (!w || !layOk(m, id)) return; const pg = w.pages[m], n = layN(id); pg.lay = id; pg.n = n; delete WE.ghost[m];
+  const w = wp(); if (!w || !layOk(m, id)) return; const pg = w.pages[m], n = layN(id); pg.lay = id; pg.n = n; pg.lh = true; delete WE.ghost[m];  /* lh: von Hand gewählt, die Regel „layouts“ lässt es stehen */
   /* zuerst nachrücken: Fotos hinter dem Layout füllen freie Plätze davor */
   for (let k = n; k < WALL_MAX; k++) if (pg.slots[k]) { const free = pg.slots.slice(0, n).findIndex(s => !s); if (free >= 0) { pg.slots[free] = pg.slots[k]; pg.slots[k] = null; } } const over = w.pages[m].slots.slice(n).filter(Boolean).length; wallChanged(); if (over) toast(L(over + " Foto(s) passen nicht ins Layout und stehen unter der Seite.", over + " photo(s) don't fit the layout and are listed below the page.")); }
 /* Schutz zwischen den Projekten: Ein Foto, das das andere Projekt verwendet, bleibt in der Vorauswahl und wird nicht
