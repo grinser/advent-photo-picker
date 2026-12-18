@@ -137,12 +137,16 @@ function wCands(w, pg, k, skip) {
    Seite gespeichert (sug). Neu berechnet wird nur ein Vorschlag, der nicht mehr frei ist, oder alles mit „Neu vorfüllen“. */
 const locked = pg => !!pg && pg.slots.slice(0, pg.n).some(Boolean);
 function ghostsOf(w, pg) {
-  if (!WE.ghost[pg.m] && locked(pg) && Array.isArray(pg.sug)) WE.ghost[pg.m] = [0, 1, 2, 3].map(k => typeof pg.sug[k] === "string" ? pg.sug[k] : null);
+  const frozen = q => locked(q) && Array.isArray(q.sug) ? [0, 1, 2, 3].map(k => typeof q.sug[k] === "string" && byName.has(q.sug[k]) ? q.sug[k] : null) : null;
+  if (!WE.ghost[pg.m] && frozen(pg)) WE.ghost[pg.m] = frozen(pg);
   const g = WE.ghost[pg.m] || (WE.ghost[pg.m] = [null, null, null, null]), used = placedSet(w);
-  const others = []; Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && others.push(f)); });
+  /* belegt sind auch die Vorschläge anderer Seiten: die der Sitzung und die eingefrorenen noch nicht besuchter Seiten */
+  const others = []; w.pages.forEach(q => { if (q.m === pg.m) return; const o = WE.ghost[q.m] || frozen(q); if (o) o.forEach(f => f && others.push(f)); });
+  const mine = locked(pg);
   for (let k = 0; k < WALL_MAX; k++) {
     if (k >= pg.n || pg.slots[k]) { g[k] = null; continue; }
-    const f = g[k]; if (f && (sel.has(f) || extraOk(byName.get(f))) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k) continue;
+    const f = g[k], gp = f && byName.get(f);
+    if (gp && (sel.has(f) || extraOk(gp)) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k && (mine || !others.includes(f))) continue;
     const c = wCands(w, pg, k, others.concat(g.filter(Boolean))).find(p => !ADVS.has(p.f)); g[k] = c ? c.f : null;
   }
   if (locked(pg)) pg.sug = g.slice(); else delete pg.sug;  /* gespeichert beim nächsten save() */
@@ -412,18 +416,24 @@ function showRender() {
     '<button class="wsnav next" data-ws="1" aria-label="' + L("Nächste Seite", "Next page") + '"' + (WS.m < w.pages.length - 1 ? "" : " disabled") + ">›</button>";
   el.setAttribute("aria-label", L("Wandkalender ", "Wall calendar ") + WALL_YEAR + ", " + pageName(pg.m));
 }
-function showGo(m) { const w = wp(); if (!w) return; WS.m = Math.max(0, Math.min(w.pages.length - 1, m)); showRender(); }
+function showGo(m) {
+  const w = wp(); if (!w) return; WS.m = Math.max(0, Math.min(w.pages.length - 1, m));
+  const el = $("wshow"), a = el && document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.ws : null;
+  showRender();
+  /* der Fokus bleibt auf dem gleichen Knopf (oder dem Dialog, wenn der Knopf jetzt gesperrt ist) */
+  if (el) { const b = a && el.querySelector('[data-ws="' + a + '"]'); (b && !b.disabled ? b : el).focus(); }
+}
 function showOpen(m) {
   if (!wp()) return; let el = $("wshow");
   if (!el) { el = document.createElement("div"); el.id = "wshow"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.tabIndex = -1; document.body.appendChild(el);
     el.addEventListener("click", e => { const b = e.target.closest("[data-ws]"); if (!b) return; if (b.dataset.ws === "close") showClose(); else showGo(WS.m + +b.dataset.ws); });
     el.addEventListener("pointerdown", e => { WS.x0 = e.pointerType === "mouse" ? null : e.clientX; });
     el.addEventListener("pointerup", e => { if (WS.x0 === null) return; const d = e.clientX - WS.x0; WS.x0 = null; if (Math.abs(d) > 50) showGo(WS.m + (d < 0 ? 1 : -1)); }); }
-  WS.on = true; WS.back = document.activeElement; el.hidden = false; showGo(m); el.focus();
+  WS.on = true; WS.back = document.activeElement; el.hidden = false; setInert(el); showGo(m); el.focus();
   try { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
 }
 function showClose() {
-  const el = $("wshow"); if (!el || !WS.on) return; WS.on = false; el.hidden = true;
+  const el = $("wshow"); if (!el || !WS.on) return; WS.on = false; el.hidden = true; if (!STALE) setInert(null);
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   if (WS.m !== WE.m && !WE.ov) wGo(WS.m); requestAnimationFrame(() => { const f = WS.back && WS.back.isConnected && WS.back !== document.body ? WS.back : document.querySelector("#main [data-wshow]"); if (f) f.focus(); });
 }
@@ -434,7 +444,8 @@ document.addEventListener("keydown", e => {
   if (k === "ArrowLeft" || k === "PageUp" || k === "[" || (k === " " && e.shiftKey)) return go(-1);
   if (k === "Home") return go(-WS.m); if (k === "End") return go(99);
   if (k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); showClose(); return; }
-  if (k !== "Tab" && k !== "Enter") { e.stopImmediatePropagation(); }
+  if (k === "Tab") { const f = [...$("wshow").querySelectorAll("button:not(:disabled)")]; if (f.length) { const i = f.indexOf(document.activeElement); const n = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length; e.preventDefault(); f[n].focus(); } }
+  e.stopImmediatePropagation();
 }, true);
 /* Esc beendet auch das Vollbild des Browsers: dann auch das Durchblättern schließen */
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && WS.on) showClose(); });

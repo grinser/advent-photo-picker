@@ -482,3 +482,52 @@ def test_choosing_a_placed_frame_marks_its_photo_on_the_right(picker):
     picker.page.keyboard.press("Enter")                          # the photo already in the frame: nothing changes
     cur.click()
     assert slots(picker, 4)[1] == last
+
+
+def test_frozen_suggestion_of_a_missing_photo_is_replaced(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.evaluate("() => { wallPut(vis[0], 4, 0); render(); }")
+    picker.page.evaluate("() => { const v = JSON.parse(localStorage.getItem(KEY2)); v.projects[WID].pages[4].sug[1] = 'GONE.JPG'; localStorage.setItem(KEY2, JSON.stringify(v)); }")
+    picker.open()
+    picker.page.click("#bFin")
+    go_page(picker, 4)                                           # the picker fixture fails the test on any page error
+    g = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])")
+    assert "GONE.JPG" not in g and g[1]
+
+
+def test_frozen_suggestions_are_not_reused_by_other_pages_after_a_reload(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    picker.page.evaluate("() => { wallPut(vis[0], 4, 0); render(); }")
+    frozen = set(f for f in pages(picker)[4]["sug"] if f)
+    assert frozen
+    picker.open()
+    picker.page.click("#bFin")
+    for m in (3, 5):
+        go_page(picker, m)
+        assert not frozen & set(f for f in picker.page.evaluate(f"() => ghostsOf(wp(), wp().pages[{m}])") if f)
+    go_page(picker, 4)
+    assert set(f for f in picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])") if f) == frozen
+
+
+def test_layouts_chosen_before_the_layout_rule_are_kept(picker):
+    to_wall(picker)
+    picker.page.evaluate("""() => { const v = JSON.parse(localStorage.getItem(KEY2)), w = v.projects[WID]; delete w.lv;
+      w.pages.forEach(pg => { if (pg.m) { pg.lay = pg.m % 2 ? 'm2' : 'm1'; pg.n = pg.m % 2 ? 2 : 1; delete pg.lh; pg.slots = [null, null, null, null]; } });
+      localStorage.setItem(KEY2, JSON.stringify(v)); }""")
+    picker.open()
+    picker.page.click("#bFin")
+    assert [pg["lay"] for pg in pages(picker)[1:]] == ["m2" if m % 2 else "m1" for m in range(1, 13)]
+
+
+def test_carried_merges_never_form_a_cycle(picker):
+    picker.open()
+    picker.page.evaluate("() => save()")
+    picker.page.evaluate("""() => { const files = id => P.filter(p => p.pe0.includes(id)).map(p => p.f).slice(0, 20);
+      V2.people = Object.assign({}, V2.people, {pver: 'old', names: {10: 'A', 11: 'B'}, merge: {10: 11, 12: 13},
+        sig: {10: files(0), 13: files(0), 11: files(1), 12: files(1)}});
+      localStorage.setItem(KEY2, JSON.stringify(V2)); }""")
+    picker.open()
+    m = picker.page.evaluate("() => S.merge")
+    assert not ("0" in m and "1" in m), m
