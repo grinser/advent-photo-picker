@@ -104,6 +104,8 @@ function applyMerge() {
   P.forEach(p => p.pe.forEach(x => cnt[x] = (cnt[x] || 0) + 1));
   EP = [...m.values()]; EP.forEach(e => { e.c = cnt[e.id] || 0; e.members.sort((a, b) => a.id === e.id ? -1 : b.id === e.id ? 1 : b.c - a.c); });
   EP.sort((a, b) => b.c - a.c);
+  /* eine Rolle gilt für die ganze Gruppe: liegt sie bei einem zusammengelegten Mitglied (etwa nach einem neuen build.py-Lauf), wandert sie zur Gruppe */
+  EP.forEach(e => e.members.forEach(q => { if (q.id !== e.id && S.roles[q.id]) { if (!S.roles[e.id]) S.roles[e.id] = S.roles[q.id]; delete S.roles[q.id]; } }));
   if (F.person !== "" && !m.has(+F.person)) F.person = "";
 }
 const hasFace = p => (p.na !== undefined ? p.na : p.nf) > 0;  /* na zählt auch unsichere Treffer */
