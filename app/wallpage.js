@@ -7,7 +7,7 @@
    wie object-position) und z (Zoom 1–3) im Platz. */
 /* moved: Markierung im Raster seit der Wahl des Rahmens bewegt (erst dann ersetzt Enter ein gelegtes Foto);
    armed: der Rahmen wurde angeklickt, erst dann zoomt das Mausrad (sonst scrollt es die Seite) */
-const WE = {ov: false, m: null, k: 0, alt: 0, only: false, ghost: {}, moved: false, armed: false, rules: false, laid: false};
+const WE = {ov: false, m: null, k: 0, alt: 0, only: false, adv: "", ghost: {}, moved: false, armed: false, rules: false, laid: false};
 const Z_MAX = 3;
 const isQuerR = r => rectAR(r) > 1.1, isHochR = r => rectAR(r) < 0.9;
 const shapeName = r => isQuerR(r) ? L("quer", "landscape") : isHochR(r) ? L("hoch", "portrait") : L("quadratisch", "square");
@@ -275,7 +275,8 @@ function renderPages() {
   const pg = w.pages[WE.m]; if (WE.k >= pg.n) WE.k = 0;
   const g = ghostsOf(w, pg), r = LAYOUTS[pg.lay].r[WE.k], s = pg.slots[WE.k];
   const skip = g.filter((f, j) => f && j !== WE.k); Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && skip.push(f)); });
-  const list = wCands(w, pg, WE.k, skip);
+  /* Advent-Filter der Liste (alle / ohne / nur): wirkt nur auf die Liste rechts, das Foto im gewählten Rahmen bleibt sichtbar */
+  const list = wCands(w, pg, WE.k, skip).filter(p => !WE.adv || (s && p.f === s.f) || (WE.adv === "only") === (fin.has(p.f) || cover === p.f));
   const inF = s ? s.f : g[WE.k], gi = inF ? list.findIndex(p => p.f === inF) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0 && !WE.moved)) WE.alt = Math.max(0, gi);
   if (WE.alt >= list.length) WE.alt = Math.max(0, list.length - 1);
   vis = list;
@@ -289,9 +290,10 @@ function renderPages() {
   h += '<div class="wacts"><button class="pri" data-wacc="1"' + (g.some(Boolean) ? "" : " disabled") + ">✓ " + L("Seite übernehmen", "Accept page") + '</button><button data-wre="1">✦ ' + L("Neu vorfüllen", "Suggest again") + '</button><button data-wlays="1">✦ ' + L("Layouts abwechseln", "Vary layouts") + "</button></div></div>";
   h += '<div class="wright"><div class="wrh"><h3>' + L("Für Rahmen ", "For frame ") + (WE.k + 1) + " (" + shapeName(r) + ", " + cmTxt(r) + ")" + (pg.m ? " · " + esc(pageShort(pg.m)) + " ±1" : "") + "</h3>" +
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") +
+    '<span class="seg" role="group" aria-label="' + L("Advent-Fotos in der Liste", "Advent photos in the list") + '"><span class="hint">Advent</span>' + [["", L("alle", "all")], ["no", L("ohne", "hide")], ["only", L("nur", "only")]].map(o => '<button class="chip' + (WE.adv === o[0] ? " on" : "") + '" data-wadv="' + o[0] + '" aria-pressed="' + (WE.adv === o[0]) + '">' + o[1] + "</button>").join("") + "</span>" +
     '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button>" + (WE.rules ? rulesHtml() : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
-    (list.length ? '<div class="wgrid">' + list.map((p, i) => (NOSTAR.has(p.f) && !(i && NOSTAR.has(list[i - 1].f)) ? '<p class="wsep">☆ ' + L("Ohne Stern, aber gut bewertet. Wenn du eines davon auf die Seite legst, bekommt es einen Stern.", "No star, but rated well. Putting one on the page gives it a star.") + "</p>" : "") + candHtml(p, pg, r, i, inF)).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
+    (list.length ? '<div class="wgrid">' + list.map((p, i) => (NOSTAR.has(p.f) && !(i && NOSTAR.has(list[i - 1].f)) ? '<p class="wsep">☆ ' + L("Ohne Stern, aber gut bewertet. Wenn du eines davon auf die Seite legst, bekommt es einen Stern.", "No star, but rated well. Putting one on the page gives it a star.") + "</p>" : "") + candHtml(p, pg, r, i, inF)).join("") + "</div>" : '<p class="hint">' + (WE.adv === "only" ? L("Keine freien Advent-Fotos für diese Seite.", "No free Advent photos for this page.") : pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
   return h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };
@@ -319,6 +321,7 @@ function wallClick(e) {
   if (q("data-wrules")) { WE.rules = q("data-wrules").dataset.wrules === "1" && !WE.rules; render(); const f = document.querySelector(WE.rules ? "#main .wrules input" : '#main [data-wrules="1"]'); if (f) f.focus(); return true; }
   if (q("data-rule-reset")) { S.rules = {}; save(); wFresh(); render(); toast(L("Regeln auf Standard zurückgesetzt.", "Rules back to their defaults.")); return true; }
   if (e.target.closest(".wrules")) return true;
+  if (q("data-wadv") && e.target.closest(".seg")) { WE.adv = q("data-wadv").dataset.wadv; WE.alt = -1; render(); return true; }
   if (q("data-wonly")) { WE.only = !WE.only; delete WE.ghost[WE.m]; WE.alt = -1; render(); return true; }
   if (q("data-wacc")) { acceptPage(WE.m); return true; }
   if (q("data-wre")) { refill(w, WE.m); WE.alt = -1; render(); toast(L("Leere Rahmen neu vorgefüllt.", "Empty frames filled again.")); return true; }

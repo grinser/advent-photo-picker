@@ -229,3 +229,17 @@ def test_gallery_filters_advent_only_or_without_advent(picker):
     picker.page.click("#bNoAdv")                                   # the two exclude each other
     assert picker.page.evaluate("() => [F.noadv, F.onlyadv]") == [True, False]
     assert shown() and not shown() & adv
+
+
+def test_page_editor_advent_filter(picker):
+    to_wall(picker)
+    go_page(picker, 1)
+    adv = set(picker.page.evaluate("() => [...fin, cover].filter(Boolean)"))
+    listed = lambda: set(picker.page.evaluate("() => vis.map(p => p.f)"))
+    assert listed() & adv and listed() - adv
+    picker.page.click(".wrh [data-wadv='only']")
+    assert listed() and listed() <= adv
+    picker.page.click(".wrh [data-wadv='no']")
+    assert listed() and not listed() & adv
+    picker.page.click(".wrh [data-wadv='']")
+    assert listed() & adv
