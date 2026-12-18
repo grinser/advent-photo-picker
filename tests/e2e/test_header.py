@@ -174,7 +174,7 @@ def test_sidebar_does_not_jump_when_doors_change(picker):
 
 
 def test_page_editor_keeps_sidebar_and_people_row(picker):
-    """Wall calendar: opening a page changes neither the sidebar width nor the rows; a month click there shows that month in the gallery."""
+    """Wall calendar: opening a page changes neither the sidebar width nor the height of the rows."""
     picker.open()
     page = picker.page
     page.select_option("#sProj", "wall-2027")
@@ -183,6 +183,26 @@ def test_page_editor_keeps_sidebar_and_people_row(picker):
     page.click('#cal [data-page="5"]')
     assert page.evaluate("() => document.body.classList.contains('wpage')")
     assert box() == gallery
-    k = page.evaluate("() => months[3]")
-    page.click(f'#months .mo[data-m="{k}"]')
-    assert page.evaluate("() => [F.fin, F.month]") == [False, k]
+
+
+def test_page_editor_lists_pages_and_folds_away(picker):
+    """Wall calendar page editor: the sidebar lists the 13 pages, a click opens one, ☰ folds the sidebar and the choice is kept."""
+    picker.open()
+    page = picker.page
+    page.select_option("#sProj", "wall-2027")
+    page.click('#cal [data-page="5"]')
+    assert page.locator("#months [data-wpgs]").count() == 13
+    assert page.locator('#months [data-wpgs="5"].on').count() == 1
+    assert not page.locator("#persons").is_visible() and not page.locator("#plsec").is_visible()
+    page.click('#months [data-wpgs="7"]')
+    assert page.evaluate("() => WE.m") == 7
+    width = page.evaluate("() => document.getElementById('col').getBoundingClientRect().width")
+    page.click("#main [data-wside]")
+    assert not page.locator("#side").is_visible()
+    assert page.evaluate("() => document.getElementById('col').getBoundingClientRect().width") > width + 150
+    page.reload()
+    assert page.evaluate("() => document.body.classList.contains('sideoff')")
+    page.click("#main [data-wside]")
+    assert page.locator("#side").is_visible()
+    page.click("#bAll")  # the gallery keeps its sidebar and month list
+    assert page.locator("#side").is_visible() and page.locator("#months [data-m]").count() > 1

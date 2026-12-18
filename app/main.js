@@ -78,6 +78,8 @@ document.addEventListener("click", e => {
   const po = e.target.closest("[data-o]"); if (po) { const k = po.dataset.o; keep('#places [data-o="' + k + '"]', () => { F.place = F.place === k && !ed ? "" : k; render(); }); return; }
   if (e.target.closest("[data-nope]")) { if (ed && F.nope) render(); else $("bNoPe").onclick(); return; }
   const pe = e.target.closest("[data-p]"); if (pe) { const k = pe.dataset.p; keep('#persons [data-p="' + k + '"]', () => { F.nope = false; F.person = F.person === k && !ed ? "" : k; render(); }); return; }
+  const wsp = e.target.closest("[data-wpgs]"); if (wsp) { const m = +wsp.dataset.wpgs; wGo(m); const b = document.querySelector('#months [data-wpgs="' + m + '"]'); if (b && !e.detail) b.focus({preventScroll: true}); return; }
+  if (e.target.closest("[data-wside]")) { if (V2) { V2.ui = V2.ui || {}; V2.ui.wside = V2.ui.wside === false; save(); } render(); const b = document.querySelector("#main [data-wside]"); if (b && !e.detail) b.focus({preventScroll: true}); return; }
   const tb = e.target.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; lbStrip(); return; }
 });
 const setView = v => { F.only = v === "pre"; F.fin = v === "fin"; render(); window.scrollTo(0, 0); };

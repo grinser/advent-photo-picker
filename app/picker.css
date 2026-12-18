@@ -282,7 +282,11 @@ header{display:grid;gap:8px;padding:10px 16px}
 .fr .adv{position:absolute;left:6px;top:6px}
 /* Seiten-Editor: links die Seite (bleibt beim Scrollen stehen), rechts die Vorschläge für den gewählten Rahmen */
 body.wpage .facets{display:none}
-/* mit Kopf D bleiben Personen-Zeile und Seitenleiste im Seiten-Editor stehen, damit nichts springt; ein Filter dort führt zurück in die Galerie */
+/* Seiten-Editor mit Kopf D: die Seitenleiste behält ihre Breite und zeigt die 13 Seiten; Personen und Orte filtern hier nichts und weichen, die Zeile behält ihre Höhe. ☰ klappt die Seitenleiste ein. */
+body.wpage #persons,body.wpage #frow .rowact{visibility:hidden} body.wpage #plsec{display:none}
+@media (min-width:801px){ body.wpage.sideoff #wrap{grid-template-columns:0 minmax(0,1fr)} body.wpage.sideoff #side{display:none} body.wpage.sideoff #col{grid-column:2} }
+@media (max-width:800px){ .wsb{display:none} }
+.wsb{margin-right:auto} body.wpage .wpn h3{flex:1}
 .wed{display:grid;grid-template-columns:minmax(300px,max-content) 1fr;gap:22px;align-items:start;margin-top:12px}
 .wleft{position:sticky;top:calc(var(--hdh,90px) + 10px);max-height:calc(100vh - var(--hdh,90px) - 60px);overflow:auto;padding:8px;margin:-8px;scrollbar-width:thin}
 /* zwei Zeilen: oben ‹ Seite › mit fester Breite (die Pfeile springen nicht mit der Länge des Monatsnamens), darunter Layout und Übersicht */
