@@ -17,7 +17,7 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 - Advent photos are back in the wall calendar's page editor: they stand sorted in with the others and carry their
   Advent badge, but are never suggested in a frame on their own. The gallery has a new filter "Advent only" next to
-  "Not in Advent".
+  "Not in Advent". The page editor's list has its own switch "Advent: all / hide / only".
 - Choosing a filled frame in the page editor marks its photo in the list on the right ("✓ in the frame") and
   scrolls to it. Arrow keys go on from there; Enter or a click on that same photo changes nothing.
 - Flip through the finished wall calendar in full screen: "Flip through" in the page editor or the overview shows
