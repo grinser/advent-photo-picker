@@ -430,3 +430,35 @@ def test_photos_from_another_year_show_the_year(picker):
     assert str(r["y"]) in r["c"] and not r["d"]     # only the older year of a month is marked
     picker.page.evaluate("() => { F.fin = false; render(); }")
     assert picker.page.locator("#main .t .bd .yr").count() >= 1
+
+
+def test_flip_through_shows_only_placed_photos_and_changes_nothing(picker):
+    before = to_wall(picker)
+    go_page(picker, 4)
+    picker.page.click("[data-wacc]")                          # page 4 placed, page 5 only suggested
+    saved = pages(picker)
+    picker.page.click(".wpt [data-wshow]")
+    show = picker.page.locator("#wshow")
+    assert show.is_visible() and "4 / 13" not in show.inner_text() and "5 / 13" in show.inner_text()
+    placed = [f for f in slots(picker, 4) if f]
+    assert show.locator(".fr img").count() == len(placed)    # what is placed, nothing suggested
+    picker.page.keyboard.press("ArrowRight")
+    assert picker.page.evaluate("() => WS.m") == 5
+    assert show.locator(".fr img").count() == 0 and show.locator(".fr.empty").count() > 0
+    picker.page.keyboard.press("s")                           # keys of the app do not act behind it
+    picker.page.keyboard.press("Enter")
+    picker.page.keyboard.press("End")
+    assert picker.page.evaluate("() => WS.m") == 12 and "13 / 13" in show.inner_text()
+    picker.page.keyboard.press("Escape")
+    assert show.is_hidden() and picker.page.evaluate("() => WE.m") == 12
+    assert pages(picker) == saved and advent(picker) == before
+
+
+def test_flip_through_starts_at_the_cover_from_the_overview(picker):
+    to_wall(picker)
+    go_page(picker, 3)
+    picker.page.keyboard.press("Escape")                      # overview of all pages
+    picker.page.click(".wacts [data-wshow]")
+    assert picker.page.evaluate("() => WS.m") == 0 and "1 / 13" in picker.page.locator("#wshow").inner_text()
+    picker.page.click("#wshow [data-ws='close']")
+    assert picker.page.locator("#wshow").is_hidden() and picker.page.locator(".wovp").count() == 13
