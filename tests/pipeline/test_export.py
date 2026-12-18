@@ -134,12 +134,12 @@ def test_wall_export_replaces_its_earlier_export_only(setup):
     half = ".038,.044,.924,.4039"
     assert run(code, env, "01_door.jpg=b.jpg").returncode == 0           # an Advent export next to it stays
     assert wall(code, env, "--slot=03.1=" + half + "=50,50,1=b.jpg").returncode == 0
-    mine = os.path.join(code, "calendar-photos", "wall-2027", "project.mcfx")
+    mine = os.path.join(code, "calendar-photos", "wall-2027", "my-project.file")
     open(mine, "w").write("saved next to the pages")                    # a file of the person's own stays too
     assert wall(code, env, "--slot=04.2=" + half + "=50,50,1=b.jpg").returncode == 0
     out = os.path.join(code, "calendar-photos")
     assert sorted(os.listdir(out)) == ["01_door.jpg", "crops.json", "wall-2027"]
-    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "originals", "pages.json", "project.mcfx"]
+    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "originals", "pages.json", "my-project.file"]
 
 
 def test_wall_export_keeps_the_earlier_export_when_a_photo_fails(setup):
