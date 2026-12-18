@@ -15,6 +15,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Only one tab edits at a time. When another tab saves, an older tab covers itself and stops saving, so it can
+  never overwrite newer picks. It offers "Continue here" (loads the latest state) or, on purpose only, "Keep this
+  state".
 - A wall calendar next to the Advent calendar: choose the project at the top. Both share the shortlist, rejected and
   seen photos. The Pages tab shows a cover page and 12 months, each with a layout of 1 to 4 photos, and suggests photos
   from the shortlist of the same month. A click or F puts a photo on a page, T on the cover page; places swap by drag.

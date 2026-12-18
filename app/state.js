@@ -42,8 +42,12 @@ let S = {cp: {}, pin: {}, sel: [], rej: [], fin: [], cover: "", names: {}, roles
 /* V2: zuletzt gelesener oder geschriebener v2-Stand. LOCKED: unter KEY2 liegt etwas, das diese Version nicht lesen kann
    (neueres Format, beschädigt); dann zeigt die Seite die alte Auswahl und speichert nichts, damit nichts überschrieben wird. */
 let V2 = null, LOCKED = false;
-{ let raw = null; try { raw = localStorage.getItem(KEY2); } catch (e) {}
-  if (raw !== null) { let j = null; try { j = JSON.parse(raw); } catch (e) {} if (isV2(j)) V2 = j; else LOCKED = true; } }
+/* RAW: der Text unter KEY2, wie diese Seite ihn zuletzt gelesen oder geschrieben hat. Weicht der gespeicherte Text davon ab,
+   hat ein anderer Tab (oder eine ältere Version in einem anderen Tab) inzwischen gespeichert: dann ist dieser Tab veraltet
+   (STALE) und speichert nichts mehr, bis man neu lädt oder ausdrücklich diesen Stand behält. */
+let RAW = null, STALE = false;
+{ try { RAW = localStorage.getItem(KEY2); } catch (e) {}
+  if (RAW !== null) { let j = null; try { j = JSON.parse(RAW); } catch (e) {} if (isV2(j)) V2 = j; else LOCKED = true; } }
 try { S = Object.assign(S, V2 ? fromV2(V2) : JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 if (!isMap(S.rules)) S.rules = {};
 if (!isMap(S.roles) || (S.pver === D.pver && S.rpver !== D.pver)) S.roles = {};  /* Rollen gelten nur für die Personen, für die sie vergeben wurden */
@@ -87,11 +91,33 @@ let toastTimer = 0;
 function toast(t, ms) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2800); }
 const lockedMsg = () => L("Die gespeicherte Auswahl stammt aus einer neueren Version oder ist beschädigt. Diese Seite speichert deshalb nichts. Öffne die neueste Version oder lade eine Sicherungsdatei.", "The saved selection comes from a newer version or is damaged, so this page saves nothing. Open the newest version or load a backup file.");
 let saveWarned = false;
+const storedRaw = () => { try { return localStorage.getItem(KEY2); } catch (e) { return RAW; } };
 function save() {
   if (LOCKED) { if (!saveWarned) { saveWarned = true; toast(lockedMsg(), 8000); } return; }
-  try { V2 = toV2(state(), V2); localStorage.setItem(KEY2, JSON.stringify(V2)); }
+  if (STALE || storedRaw() !== RAW) { markStale(); return; }
+  try { const v = toV2(state(), V2), t = JSON.stringify(v); localStorage.setItem(KEY2, t); V2 = v; RAW = t; }
   catch (e) { if (!saveWarned) { saveWarned = true; toast(L("Speichern im Browser ist fehlgeschlagen (Speicher voll?). Sichere die Auswahl als Datei.", "Saving in the browser failed (storage full?). Save the selection as a file."), 8000); } }
 }
+
+/* Mehrere Tabs: es bearbeitet immer nur ein Tab. Sobald ein anderer Tab speichert, deckt dieser Tab sich ab und bietet an,
+   den neuesten Stand zu laden (empfohlen) oder ausdrücklich diesen Stand zu behalten (überschreibt den anderen). */
+function markStale() {
+  if (STALE && $("stale")) return; STALE = true;
+  const el = document.createElement("div"); el.id = "stale"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "staleh");
+  el.innerHTML = '<div class="box"><h2 id="staleh">' + L("In einem anderen Tab wurde weitergearbeitet", "Work continued in another tab") + "</h2><p>" +
+    L("Dieser Tab zeigt einen älteren Stand und speichert deshalb nichts mehr. So wird nichts überschrieben.", "This tab shows an older state, so it no longer saves. That way nothing is overwritten.") + '</p><div class="row">' +
+    '<button class="pri" data-stale="load">' + L("Hier weiterarbeiten", "Continue here") + "</button>" +
+    '<button data-stale="keep" title="' + L("Überschreibt, was im anderen Tab gespeichert wurde", "Overwrites what the other tab saved") + '">' + L("Diesen Stand behalten", "Keep this state") + "</button></div>" +
+    '<p class="hint">' + L("„Hier weiterarbeiten“ lädt den neuesten Stand. „Diesen Stand behalten“ ersetzt die Änderungen aus dem anderen Tab.", "“Continue here” loads the latest state. “Keep this state” replaces the changes from the other tab.") + "</p></div>";
+  el.addEventListener("click", e => { const b = e.target.closest("[data-stale]"); if (!b) return;
+    if (b.dataset.stale === "load") { location.reload(); return; }
+    RAW = storedRaw(); STALE = false; el.remove(); save(); });
+  document.body.appendChild(el); el.querySelector("button").focus();
+}
+window.addEventListener("storage", e => { if ((e.key === KEY2 || e.key === null) && e.newValue !== RAW && !LOCKED) markStale(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !LOCKED && !STALE && storedRaw() !== RAW) markStale(); });
+/* solange der Tab veraltet ist, kommen Tasten nicht bei der App an (außer Tab/Enter für die Knöpfe der Abdeckung) */
+document.addEventListener("keydown", e => { if (STALE && $("stale") && !$("stale").contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
 /* ---------- Personen: Zusammenlegen ---------- */
 P.forEach(p => { p.pe0 = p.pe.slice(); if (!p.lk) p.lk = [0, 0]; });
