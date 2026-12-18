@@ -35,12 +35,34 @@ in the software before I order.
 
 ## Wall calendar
 
-The same steps work for a wall calendar. Save the empty calendar once, then a copy with one photo on a month page. The
-export writes `calendar-photos/wall-<year>/pages.json`: for each page the frames as `mm` (left, top, width, height on
-the page), the whole photo in `originals/` and its `crop` (left, top, width and height as fractions of the photo). Tell
-the agent to place the frames as listed there, because the picker's layouts are its own and differ from the
-software's templates. The folders `01_january` and so on hold the same photos already cut, in case you would rather
-drag them in by hand.
+For my wall calendar I did not need new test files. An earlier wall calendar of mine already showed how a filled page
+is stored, so the agent worked out the units from it. As the template I created the new calendar in the software and
+saved it empty, with the design I wanted.
+
+The export writes `calendar-photos/wall-<year>/pages.json`: for each page the frames as `mm` (left, top, width and
+height on the page), the whole photo in `originals/` and its `crop` (left, top, width and height as fractions of the
+photo). The agent's script places the frames exactly as listed there, because the picker's layouts are its own and
+differ from the software's templates. It leaves the calendar grid, texts and background of the template alone. The
+folders `01_january` and so on hold the same photos already cut, in case you would rather drag them in by hand.
+
+Before your own photos go in, let the agent test the script with the demo's sketches (`make_demo.py`). Open that test
+file in the software and check the cover and a few months: the frames, the crops, and that no photo covers the calendar
+grid. If it does, the template's grid is taller than the picker leaves free (the picker keeps the bottom 38 mm for
+it), so choose a design with a narrow grid.
+
+## Prompt for the wall calendar
+
+```
+The picker exported my wall calendar to [wall-<year> folder]. [template file] is the same
+calendar saved empty in my photo service's software, and [earlier project] is one I filled
+by hand last year. Work out from the earlier project how a photo, its frame and its crop
+are stored. Then write a script that copies the template and puts every frame from
+pages.json on its page at the position in mm, with the photo from originals/ and the crop
+given there. Leave the calendar grid, texts and background alone, and tell me if a frame
+covers any of them. Never write to the template or the earlier project. Don't open or look
+at the photos, run everything on this computer and don't upload anything. Test it first
+with the picker's demo, so I can check the result in the software before my photos go in.
+```
 
 ## What to watch
 
