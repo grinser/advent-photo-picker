@@ -15,6 +15,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Choosing a filled frame in the page editor marks its photo in the list on the right ("✓ in the frame") and
+  scrolls to it. Arrow keys go on from there; Enter or a click on that same photo changes nothing.
 - Flip through the finished wall calendar in full screen: "Flip through" in the page editor or the overview shows
   one page at a time with only the placed photos and their crops. Arrow keys, Page Up/Down or a swipe turn pages,
   Esc goes back.
