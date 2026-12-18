@@ -462,3 +462,23 @@ def test_flip_through_starts_at_the_cover_from_the_overview(picker):
     assert picker.page.evaluate("() => WS.m") == 0 and "1 / 13" in picker.page.locator("#wshow").inner_text()
     picker.page.click("#wshow [data-ws='close']")
     assert picker.page.locator("#wshow").is_hidden() and picker.page.locator(".wovp").count() == 13
+
+
+def test_choosing_a_placed_frame_marks_its_photo_on_the_right(picker):
+    to_wall(picker)
+    picker.page.set_viewport_size({"width": 1280, "height": 600})
+    go_page(picker, 4)
+    picker.page.evaluate("() => wSetK(1)")
+    last = picker.page.evaluate("() => vis[vis.length - 1].f")
+    picker.page.locator("#main .wc").last.click()               # far down the list into frame 2
+    assert slots(picker, 4)[1] == last
+    picker.page.click(".sheet.big .fr[data-k='0']")
+    picker.page.click(".sheet.big .fr[data-k='1']")
+    cur = picker.page.locator("#main .wc.cur")
+    assert picker.page.evaluate("() => P[+document.querySelector('#main .wc.cur').dataset.wc].f") == last
+    assert "im Rahmen" in cur.inner_text()
+    box = cur.bounding_box()
+    assert box and 0 <= box["y"] and box["y"] + box["height"] <= 600 + 1   # scrolled into view
+    picker.page.keyboard.press("Enter")                          # the photo already in the frame: nothing changes
+    cur.click()
+    assert slots(picker, 4)[1] == last

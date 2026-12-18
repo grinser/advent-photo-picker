@@ -116,11 +116,14 @@ let NOSTAR = new Set();  /* welche Kandidaten der zuletzt berechneten Liste kein
 function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
-  const fits = p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0);
+  const okHere = p => p && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0), fits = p => okHere(p) && !used.has(p.f);
   const c = ruleCtx(w, pg, k), rank = ps => ps.map(p => [p, wScore(p, pg, r, c)]).sort((a, b) => a[1].last - b[1].last || b[1].s - a[1].s || a[0].t - b[0].t);
   const out = rank([...sel].map(f => byName.get(f)).filter(fits));
   /* danach, nie davor: die besten Fotos ohne Stern, ohne solche, deren Gesichter nicht passen */
   const ex = ruleIf("ohne_stern") ? rank(P.filter(p => fits(p) && extraOk(p))).filter(a => !a[1].last).slice(0, NOSTAR_MAX) : [];
+  /* das Foto im gewählten Rahmen steht mit in der Liste (an seinem Platz, sonst ganz vorne), damit es dort markiert ist */
+  const own = pg.slots[k] && byName.get(pg.slots[k].f);
+  if (own && !out.some(a => a[0] === own)) { const a = [own, wScore(own, pg, r, c)]; if (okHere(own) && sel.has(own.f)) { out.push(a); out.sort((x, y) => x[1].last - y[1].last || y[1].s - x[1].s || x[0].t - y[0].t); } else out.unshift(a); }
   WHY = new Map(out.concat(ex).map(a => [a[0].f, a[1]])); NOSTAR = new Set(ex.map(a => a[0].f));
   return out.concat(ex).map(a => a[0]);
 }
@@ -242,7 +245,7 @@ function zoomLine(pg) {
 function cropBox(p, r) { if (!hasSize(p)) return ""; const [cw, ch] = visFrac(p, r); if (cw > 0.97 && ch > 0.97) return ""; const fp = facePos(p, r) || {x: 50, y: 50};
   return '<span class="crop" style="left:' + (1 - cw) * fp.x + "%;top:" + (1 - ch) * fp.y + "%;width:" + cw * 100 + "%;height:" + ch * 100 + '%"></span>'; }
 function candHtml(p, pg, r, i, ghostF) {
-  const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt && !(pg.slots[WE.k] && !WE.moved);  /* belegter Rahmen: erst nach Pfeiltaste markiert */
+  const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt;  /* belegter Rahmen: sein Foto ist markiert („✓ im Rahmen“), Enter ersetzt erst nach einer Pfeiltaste */
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
   return '<button class="wc' + (curI ? " cur" : "") + (NOSTAR.has(p.f) ? " ex" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (NOSTAR.has(p.f) ? L(" · ohne Stern", " · no star") : "") + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
@@ -268,7 +271,7 @@ function renderPages() {
   const g = ghostsOf(w, pg), r = LAYOUTS[pg.lay].r[WE.k], s = pg.slots[WE.k];
   const skip = g.filter((f, j) => f && j !== WE.k); Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && skip.push(f)); });
   const list = wCands(w, pg, WE.k, skip);
-  const gi = g[WE.k] ? list.findIndex(p => p.f === g[WE.k]) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0)) WE.alt = Math.max(0, gi);
+  const inF = s ? s.f : g[WE.k], gi = inF ? list.findIndex(p => p.f === inF) : -1; if (WE.alt === -1 || (gi >= 0 && WE.alt === 0 && !WE.moved)) WE.alt = Math.max(0, gi);
   if (WE.alt >= list.length) WE.alt = Math.max(0, list.length - 1);
   vis = list;
   let h = '<div class="wed"><div class="wleft"><div class="wpgh"><div class="wpn"><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button></div><div class="wpt">' +
@@ -283,19 +286,21 @@ function renderPages() {
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") +
     '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button>" + (WE.rules ? rulesHtml() : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
-    (list.length ? '<div class="wgrid">' + list.map((p, i) => (NOSTAR.has(p.f) && !(i && NOSTAR.has(list[i - 1].f)) ? '<p class="wsep">☆ ' + L("Ohne Stern, aber gut bewertet. Wenn du eines davon auf die Seite legst, bekommt es einen Stern.", "No star, but rated well. Putting one on the page gives it a star.") + "</p>" : "") + candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
+    (list.length ? '<div class="wgrid">' + list.map((p, i) => (NOSTAR.has(p.f) && !(i && NOSTAR.has(list[i - 1].f)) ? '<p class="wsep">☆ ' + L("Ohne Stern, aber gut bewertet. Wenn du eines davon auf die Seite legst, bekommt es einen Stern.", "No star, but rated well. Putting one on the page gives it a star.") + "</p>" : "") + candHtml(p, pg, r, i, inF)).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
   return h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };
 function wGo(m) { const w = wp(); if (!w) return; WE.m = (m + 13) % 13; WE.ov = false; WE.alt = 0; WE.moved = false; WE.armed = false; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); render(); window.scrollTo(0, 0); }
-function wSetK(k, click) { if (k === WE.k) { if (click) WE.armed = true; return; } WE.k = k; WE.alt = -1; WE.moved = false; WE.armed = !!click; render(); }
+function wSetK(k, click) { if (k === WE.k) { if (click) WE.armed = true; return; } WE.k = k; WE.alt = -1; WE.moved = false; WE.armed = !!click; render(); wShowCur(); }
+/* rechts das markierte Foto (Vorschlag oder gelegtes Foto des Rahmens) ins Bild holen */
+function wShowCur() { const el = document.querySelector("#main .wc.cur"); if (el) el.scrollIntoView({block: "nearest"}); }
 /* Markierung im Raster: im leeren Rahmen wandert der Vorschlag mit */
 function wMove(d) {
   const w = wp(); if (!w || !vis.length) return; WE.alt = Math.max(0, Math.min(vis.length - 1, WE.alt + d)); WE.moved = true;
   const pg = w.pages[WE.m]; if (!pg.slots[WE.k]) ghostsOf(w, pg)[WE.k] = vis[WE.alt].f;
   render(); const el = document.querySelector("#main .wc.cur"); if (el) el.scrollIntoView({block: "nearest"});
 }
-function wEnter() { const w = wp(); if (!w) return; const pg = w.pages[WE.m], g = ghostsOf(w, pg); if (!pg.slots[WE.k] && g[WE.k] && vis[WE.alt] && vis[WE.alt].f === g[WE.k]) { acceptGhost(WE.m, WE.k); return; } if (!vis[WE.alt]) return; if (pg.slots[WE.k] && !WE.moved) { toast(L("Rahmen " + (WE.k + 1) + " ist belegt. Wähle mit den Pfeiltasten ein anderes Foto, dann ersetzt Enter es.", "Frame " + (WE.k + 1) + " is taken. Pick another photo with the arrow keys, then Enter replaces it.")); return; } wallPut(vis[WE.alt], WE.m, WE.k); }
+function wEnter() { const w = wp(); if (!w) return; const pg = w.pages[WE.m], g = ghostsOf(w, pg); if (!pg.slots[WE.k] && g[WE.k] && vis[WE.alt] && vis[WE.alt].f === g[WE.k]) { acceptGhost(WE.m, WE.k); return; } if (!vis[WE.alt]) return; if (pg.slots[WE.k] && vis[WE.alt].f === pg.slots[WE.k].f) { if (WE.moved) toast(L("Dieses Foto liegt schon in Rahmen " + (WE.k + 1) + ".", "This photo is already in frame " + (WE.k + 1) + ".")); return; } if (pg.slots[WE.k] && !WE.moved) { toast(L("Rahmen " + (WE.k + 1) + " ist belegt. Wähle mit den Pfeiltasten ein anderes Foto, dann ersetzt Enter es.", "Frame " + (WE.k + 1) + " is taken. Pick another photo with the arrow keys, then Enter replaces it.")); return; } wallPut(vis[WE.alt], WE.m, WE.k); }
 const wCols = () => { const g = document.querySelector("#main .wgrid"); return g ? getComputedStyle(g).gridTemplateColumns.split(" ").length : 1; };
 
 /* Klicks in der Seiten-Ansicht; true, wenn behandelt */
@@ -314,7 +319,7 @@ function wallClick(e) {
   if (q("data-wre")) { refill(w, WE.m); WE.alt = -1; render(); toast(L("Leere Rahmen neu vorgefüllt.", "Empty frames filled again.")); return true; }
   if (q("data-unslot")) { const [m, k] = q("data-unslot").dataset.unslot.split(":").map(Number); WE.alt = -1; wallRemove(m, k); return true; }
   if (q("data-wz")) { const s = w.pages[WE.m].slots[WE.k], z = +q("data-wz").dataset.wz; if (!s) return true; if (z) { s.z = slotZ(s) + z * 0.1; s.x = cx(s); s.y = cy(s); clampS(s); } else { delete s.x; delete s.y; delete s.z; const p = byName.get(s.f), fp = p && facePos(p, LAYOUTS[w.pages[WE.m].lay].r[WE.k]); if (fp) Object.assign(s, fp); } wallChanged(); return true; }
-  if (q("data-wc")) { wallPut(P[+q("data-wc").dataset.wc], WE.m, WE.k); return true; }
+  if (q("data-wc")) { const p = P[+q("data-wc").dataset.wc], s = w.pages[WE.m].slots[WE.k]; if (!(s && s.f === p.f)) wallPut(p, WE.m, WE.k); return true; }
   const fr = e.target.closest(".sheet.big .fr");
   if (fr) { const k = +fr.dataset.k, pg = w.pages[WE.m]; if (fr.classList.contains("crop")) { WE.armed = true; return true; } if (k === WE.k && !pg.slots[k] && ghostsOf(w, pg)[k]) { acceptGhost(WE.m, k); return true; } wSetK(k, true); return true; }
   return !!q("data-lay");
