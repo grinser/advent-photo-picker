@@ -81,7 +81,7 @@ function wScore(p, pg, r, c) {
 const num = v => v.toLocaleString(LOC, {maximumFractionDigits: 1, minimumFractionDigits: 1});
 const whyTxt = x => !x ? "" : "\n" + L("Grundwert ", "Base ") + num(x.base) + x.why.map(([id, v]) => { const t = RULE(id).warum[v > 0 ? 0 : 1]; return "\n" + (RULE(id).hart ? "" : (v > 0 ? "+" : "−") + num(Math.abs(v)) + " ") + L(t[0], t[1]); }).join("");
 /* nach einer Änderung an Rollen, Regeln oder Personen: alle Vorschläge neu, Markierung wieder auf den Vorschlag */
-function wFresh() { WE.ghost = {}; WE.alt = -1; WE.moved = false; }
+function wFresh() { Object.keys(WE.ghost).forEach(m => { const w = wp(); if (!(w && locked(w.pages[m]))) delete WE.ghost[m]; }); WE.alt = -1; WE.moved = false; }
 /* Overlay „Regeln“ schließen: Esc oder ein Klick daneben (der Klick wirkt in der Seite dann nicht, wie bei den anderen Menüs) */
 function closeRules() { WE.rules = false; render(); const b = document.querySelector('#main [data-wrules="1"]'); if (b) b.focus(); }
 document.addEventListener("click", e => { if (!WE.rules || e.target.closest(".wrules, [data-wrules], #pv")) return; const inMain = !!e.target.closest("#main"); closeRules(); if (inMain) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -125,7 +125,11 @@ function wCands(w, pg, k, skip) {
   return out.concat(ex).map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
+/* Eingefroren (Reinhard): sobald auf einer Seite ein Foto liegt, bleiben ihre übrigen Vorschläge fest und werden mit der
+   Seite gespeichert (sug). Neu berechnet wird nur ein Vorschlag, der nicht mehr frei ist, oder alles mit „Neu vorfüllen“. */
+const locked = pg => !!pg && pg.slots.slice(0, pg.n).some(Boolean);
 function ghostsOf(w, pg) {
+  if (!WE.ghost[pg.m] && locked(pg) && Array.isArray(pg.sug)) WE.ghost[pg.m] = [0, 1, 2, 3].map(k => typeof pg.sug[k] === "string" ? pg.sug[k] : null);
   const g = WE.ghost[pg.m] || (WE.ghost[pg.m] = [null, null, null, null]), used = placedSet(w);
   const others = []; Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && others.push(f)); });
   for (let k = 0; k < WALL_MAX; k++) {
@@ -133,9 +137,10 @@ function ghostsOf(w, pg) {
     const f = g[k]; if (f && (sel.has(f) || extraOk(byName.get(f))) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k) continue;
     const c = wCands(w, pg, k, others.concat(g.filter(Boolean)))[0]; g[k] = c ? c.f : null;
   }
+  if (locked(pg)) pg.sug = g.slice(); else delete pg.sug;  /* gespeichert beim nächsten save() */
   return g;
 }
-function refill(w, m) { delete WE.ghost[m]; ghostsOf(w, w.pages[m]); }
+function refill(w, m) { delete WE.ghost[m]; delete w.pages[m].sug; ghostsOf(w, w.pages[m]); save(); }
 function firstEmpty(pg, from) { for (let i = 0; i < pg.n; i++) { const k = (from + i) % pg.n; if (!pg.slots[k]) return k; } return -1; }
 /* Foto in einen bestimmten Rahmen legen; ein Foto, das dort lag, geht zurück in die Vorauswahl */
 function wallPut(p, m, k) {
@@ -144,9 +149,8 @@ function wallPut(p, m, k) {
   const old = pg.slots[k] && pg.slots[k].f !== p.f && byName.get(pg.slots[k].f);
   pg.slots[k] = newSlot(p, LAYOUTS[pg.lay].r[k]); sel.add(p.f); rej.delete(p.f);
   Object.keys(WE.ghost).forEach(x => WE.ghost[x].forEach((f, j) => { if (f === p.f) WE.ghost[x][j] = null; }));
-  /* Die anderen Vorschläge der Seite bleiben stehen (Reinhard: stabil). Nur einer aus derselben Szene wie das gelegte Foto
-     wird ersetzt, sonst landen beim Übernehmen zwei fast gleiche Fotos auf der Seite. */
-  { const q = ruleIf("eine_szene"), g = WE.ghost[m]; if (q && g) g.forEach((f, j) => { const o = f && byName.get(f); if (o && sameScene(p, o, ruleMin(q))) g[j] = null; }); }
+  /* Die anderen Vorschläge der Seite bleiben stehen und sind ab jetzt eingefroren (Reinhard), siehe ghostsOf */
+  ghostsOf(w, pg);
   if (at && at.m !== m) toast(L("Von " + pageName(at.m) + " hierher verschoben.", "Moved here from " + pageName(at.m) + "."));
   else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
   else if (old) toast(L("Foto im Rahmen " + (k + 1) + " ersetzt.", "Photo in frame " + (k + 1) + " replaced."));

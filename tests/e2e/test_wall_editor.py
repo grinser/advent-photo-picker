@@ -273,13 +273,20 @@ def test_rule_context_counts_the_page_and_placed_photos_only(picker):
     assert c["page"] == c["want"] and c["cal"] == c["wantCal"]    # own frame left out, other ghosts in; calendar: placed only
 
 
-def test_placing_a_photo_drops_a_suggestion_from_the_same_scene(picker):
+def test_suggestions_freeze_once_a_page_has_a_photo(picker):
     to_wall(picker)
     go_page(picker, 4)
-    r = picker.page.evaluate("""() => { const w = wp(), pg = w.pages[4], g = ghostsOf(w, pg);
-      const q = byName.get(g[1]); q.t0 = q.t; const p = vis.find(x => x.f !== g[1] && x.f !== g[0]); q.t = p.t + 60;  /* frame 2's suggestion: one minute after p */
-      wallPut(p, 4, 0); const g2 = ghostsOf(w, pg); const res = {p: p.f, q: q.f, g: g2.slice(0, pg.n)}; q.t = q.t0; return res; }""")
-    assert r["q"] not in r["g"] and r["p"] not in r["g"]
+    r = picker.page.evaluate("""() => { const w = wp(), pg = w.pages[4], g = ghostsOf(w, pg).slice(0, pg.n);
+      const p = vis.find(x => !g.includes(x.f)); wallPut(p, 4, 0); return {before: g, p: p.f}; }""")
+    sug = pages(picker)[4]["sug"]
+    assert sug[1:len(r["before"])] == r["before"][1:]                       # stored with the page
+    picker.page.evaluate("() => { S.rules = {kinder_seite: {gewicht: 3}}; wFresh(); render(); }")   # rules change: frozen page stays
+    assert picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4]).slice(1, wp().pages[4].n)") == r["before"][1:]
+    picker.page.reload()
+    go_page(picker, 4)
+    assert picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4]).slice(1, wp().pages[4].n)") == r["before"][1:]   # and after a reload
+    picker.page.click("[data-wre]")                                         # "Suggest again" unfreezes on purpose
+    assert pages(picker)[4]["slots"][0]["f"] == r["p"]
 
 
 def test_faces_that_do_not_fit_stay_last_whatever_the_weights(picker):

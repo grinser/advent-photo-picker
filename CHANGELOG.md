@@ -60,6 +60,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   were carried over. Open the page once with this version before you add photos, so the samples are saved.
 - When the photos hold the same month in more than one year (December 2025 and December 2026), the older ones show
   their year on the tile, on the suggestions and in the page frames.
+- Suggestions freeze as soon as a page has one photo: the other frames keep their suggestions, also after a reload or a
+  change of rules (stored with the page as `sug`). "Suggest again" or a new layout recomputes them.
 - The page editor's header has two rows, so the arrows keep their place whatever the month's name.
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
