@@ -410,3 +410,16 @@ def test_a_role_on_a_merged_member_moves_to_its_group(picker):
     picker.page.evaluate("() => { V2.people = Object.assign({}, V2.people, {merge: {1: 0}, roles: {1: 'kind'}, rpver: D.pver}); localStorage.setItem(KEY2, JSON.stringify(V2)); }")
     picker.open()
     assert picker.page.evaluate("() => [S.roles, withRole('kind')]") == [{"0": "kind"}, [0]]
+
+
+def test_photos_from_another_year_show_the_year(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    r = picker.page.evaluate("""() => { const p = vis[0], q = vis[1]; p.t0 = p.t; p.t -= 365 * 86400;
+      wFresh(); render(); const y = new Date(p.t * 1000).getUTCFullYear();
+      NEWEST[photoMonth(p)] = Math.max(NEWEST[photoMonth(p)], y + 1); render();
+      const c = document.querySelector('#main .wc[data-wc="' + p.i + '"] .nbm.yr'), d = document.querySelector('#main .wc[data-wc="' + q.i + '"] .yr');
+      return {y, c: c && c.textContent, d: !!d, wy: WALL_YEAR}; }""")
+    assert str(r["y"]) in r["c"] and not r["d"]     # only the older year of a month is marked
+    picker.page.evaluate("() => { F.fin = false; render(); }")
+    assert picker.page.locator("#main .t .bd .yr").count() >= 1
