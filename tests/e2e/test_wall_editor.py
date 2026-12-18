@@ -402,3 +402,11 @@ def test_merges_alone_are_carried_over_too(picker):
     picker.open()
     assert picker.page.evaluate("() => [S.merge, S.roles]") == [{"1": 0}, {"0": "kind"}]
     assert picker.raw()["people"]["old"]["merge"] == {"1": 0}
+
+
+def test_a_role_on_a_merged_member_moves_to_its_group(picker):
+    picker.open()
+    picker.page.evaluate("() => save()")
+    picker.page.evaluate("() => { V2.people = Object.assign({}, V2.people, {merge: {1: 0}, roles: {1: 'kind'}, rpver: D.pver}); localStorage.setItem(KEY2, JSON.stringify(V2)); }")
+    picker.open()
+    assert picker.page.evaluate("() => [S.roles, withRole('kind')]") == [{"0": "kind"}, [0]]
