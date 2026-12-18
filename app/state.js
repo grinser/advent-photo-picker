@@ -109,8 +109,10 @@ function snapOf(v) {
   if (c.pool) { c.pool = Object.assign({}, c.pool); delete c.pool.seen; delete c.pool.last; }
   return JSON.stringify(c);
 }
+let undoQuiet = false;  /* true während eines Speicherns, das kein Rückgängig-Schritt sein soll (z. B. automatische Layouts beim Öffnen) */
 function track() {
   const s = snapOf(V2); if (s === snapNow) return;
+  if (undoQuiet) { snapNow = s; return; }
   if (snapNow !== null) { undoSt.push({s: snapNow, v: seenMark}); if (undoSt.length > UNDO_MAX) undoSt.shift(); redoSt = []; }
   seenMark = null; snapNow = s; undoUi();
 }

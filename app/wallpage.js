@@ -202,7 +202,7 @@ function autoLayouts() {
   wallChanged(); toast(n ? L("Layouts neu verteilt. Seiten mit Fotos bleiben, wie sie sind.", "Layouts redistributed. Pages with photos stay as they are.") : L("Die Layouts passen schon.", "The layouts already fit."));
 }
 /* Regel „layouts“: vor jedem Zeichnen des Editors, still; gespeichert wird nur, wenn sich etwas ändert */
-function autoLayoutsQuiet(w) { if (ruleIf("layouts") && !LOCKED && spreadLayouts(w, true)) save(); }
+function autoLayoutsQuiet(w) { if (ruleIf("layouts") && !LOCKED && spreadLayouts(w, true)) { undoQuiet = true; try { save(); } finally { undoQuiet = false; } } }  /* still: kein Rückgängig-Schritt */
 
 /* ---------- Darstellung ---------- */
 function qualHtml(p, r, s) {
