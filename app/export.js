@@ -1,9 +1,10 @@
 "use strict";
 /* Export-Befehl */
 /* ---------- Export ---------- */
-/* Windows (cmd) takes plain double quotes; the Mac and Linux shells also need $ and ` escaped */
+/* Windows (cmd) takes plain double quotes. The Mac and Linux shells get single quotes, which also keep ! $ ` as they
+   are (in double quotes an interactive shell would expand ! from its history) */
 const WIN = D.sep === "\\";
-function shq(s) { return '"' + (WIN ? s : s.replace(/(["\\$`])/g, "\\$1")) + '"'; }
+function shq(s) { return WIN ? '"' + s + '"' : "'" + s.replace(/'/g, "'\\''") + "'"; }
 function expName(p, prefix) { return prefix + "_" + dt(p).toISOString().slice(0, 10) + "_" + p.f.split("/").pop().replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_") + ".jpg"; }
 function openEx() {
   const wall = isWall(); $("exAll").hidden = true;
@@ -53,5 +54,6 @@ function openExWall() {
   $("exwarn").textContent = miss.join(" "); $("exwarn").hidden = !miss.length;
   $("excmd").hidden = $("exCopy").hidden = $("exdir").parentNode.hidden = false; $("exdir").textContent = dir;
   $("excmd").value = args.length ? [shq(D.py || "python3"), shq(D.out + (D.sep || "/") + "export.py"), shq("--wall=" + WALL_YEAR), shq("--page-mm=" + PAGE_MM.join(","))].concat(args).join(" ") : L("Noch kein Foto auf einer Seite. Lege Fotos in der Ansicht „Seiten“ in die Rahmen.", "No photo on a page yet. Place photos in the frames in the Pages view.");
+  if (WIN && $("excmd").value.length > 8000) { $("exwarn").textContent += (miss.length ? " " : "") + L("Der Befehl ist für die Eingabeaufforderung zu lang (höchstens 8191 Zeichen). Verschiebe den Bilderordner an einen kürzeren Pfad.", "The command is too long for Command Prompt (8191 characters at most). Move the photo folder to a shorter path."); $("exwarn").hidden = false; }
   $("exgrid").innerHTML = tiles.join(""); $("ex").hidden = false;
 }

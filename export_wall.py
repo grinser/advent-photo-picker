@@ -1,6 +1,6 @@
 """Wall calendar part of export.py: one folder per page with each photo cut to its frame, the whole photos in
 originals/, and pages.json for a script that fills the photo service's project file. export.py calls export_wall()."""
-import os, sys, json, shutil, subprocess
+import os, sys, json, math, shutil, subprocess, unicodedata
 from PIL import Image, ImageOps
 from common import source_path
 
@@ -18,13 +18,13 @@ def read_args(args):
     for a in args:
         if a.startswith("--wall="):
             year = a[len("--wall="):]
-            if not (year.isdigit() and len(year) == 4): bad(a)
+            if not (len(year) == 4 and year.isascii() and year.isdigit()): bad(a)
         elif a.startswith("--page-mm="):
             try:
                 page = [float(v) for v in a[len("--page-mm="):].split(",")]
             except ValueError:
                 bad(a)
-            if len(page) != 2 or min(page) <= 0: bad(a)
+            if len(page) != 2 or not all(math.isfinite(v) and v > 0 for v in page): bad(a)
         elif a.startswith("--slot="):
             try:
                 where, rect, crop, name = a[len("--slot="):].split("=", 3)
@@ -34,7 +34,8 @@ def read_args(args):
                 x, y, z = (float(v) for v in crop.split(","))
             except ValueError:
                 bad(a)
-            if not (0 <= pp <= 12 and 1 <= k <= 9 and len(rect) == 4 and name) or min(rect[2:]) <= 0: bad(a)
+            if not (0 <= pp <= 12 and 1 <= k <= 9 and len(rect) == 4 and name and all(0 <= v <= 1 for v in rect)
+                    and min(rect[2:]) > 0 and all(math.isfinite(v) for v in (x, y, z))): bad(a)
             slots.append({"page": pp, "frame": k, "rect": rect, "x": min(100.0, max(0.0, x)),
                           "y": min(100.0, max(0.0, y)), "z": min(float(Z_MAX), max(1.0, z)), "name": name})
         else:
@@ -60,34 +61,52 @@ def crop_box(W, H, frame_ar, x, y, z):
 
 
 def stem(name):
-    base = os.path.splitext(name.split("/")[-1])[0]
+    base = unicodedata.normalize("NFC", os.path.splitext(name.split("/")[-1])[0])
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in base)
+
+
+def inside(path, folder):
+    p, f = os.path.realpath(path), os.path.realpath(folder)
+    return p == f or p.startswith(f.rstrip(os.sep) + os.sep)
+
+
+def found(name, src, extra):
+    try:
+        return os.path.exists(source_path(name, src, extra))
+    except (KeyError, ValueError):   # "@label/..." with a label that is not in EXTRA
+        return False
 
 
 def export_wall(args, out, src, extra):
     year, page_mm, slots = read_args(args)
-    missing = [s["name"] for s in slots if not os.path.exists(source_path(s["name"], src, extra))]
-    if missing: sys.exit("Not found in " + src + ": " + ", ".join(missing[:3]) + ". Nothing was changed.")
+    missing = [s["name"] for s in slots if not found(s["name"], src, extra)]
+    if missing: sys.exit("Not found in the photo folders: " + ", ".join(missing[:3]) + ". Nothing was changed.")
     target = os.path.join(out, "wall-" + year)
-    if os.path.isdir(target): shutil.rmtree(target)   # an earlier export would leave photos that left the pages
-    os.makedirs(os.path.join(target, "originals"))
+    work = target + ".tmp"   # written first, so a photo that fails to open leaves the earlier export as it was
+    for d in [src] + list(extra.values()):
+        if inside(d, target) or inside(d, work):
+            sys.exit("Your photo folder " + d + " is inside " + target + ", which the export replaces. Move it "
+                     "somewhere else. Nothing was changed.")
+    if os.path.isdir(work): shutil.rmtree(work)
+    os.makedirs(os.path.join(work, "originals"))
     pages, low = {}, []
     for s in slots:
         folder = "%02d_%s" % (s["page"], MONTHS[s["page"]])
         file = "%d_%s.jpg" % (s["frame"], stem(s["name"]))
         im = Image.open(source_path(s["name"], src, extra))
-        icc = im.info.get("icc_profile")
+        icc = im.info.get("icc_profile") if im.mode == "RGB" else None   # a Gray or CMYK profile no longer fits after convert
         im = ImageOps.exif_transpose(im).convert("RGB")
         W, H = im.size
         l, t, fw, fh = s["rect"]
-        mm = [round(l * page_mm[0], 1), round(t * page_mm[1], 1), round(fw * page_mm[0], 1), round(fh * page_mm[1], 1)]
-        box = crop_box(W, H, mm[2] / mm[3], s["x"], s["y"], s["z"])
-        dpi = round(min(W * box[2] / (mm[2] / 25.4), H * box[3] / (mm[3] / 25.4)))
+        wmm, hmm = fw * page_mm[0], fh * page_mm[1]
+        mm = [round(l * page_mm[0], 1), round(t * page_mm[1], 1), round(wmm, 1), round(hmm, 1)]
+        box = crop_box(W, H, wmm / hmm, s["x"], s["y"], s["z"])
+        dpi = round(min(W * box[2] / (wmm / 25.4), H * box[3] / (hmm / 25.4)))
         original = folder + "_" + file
-        im.save(os.path.join(target, "originals", original), "JPEG", quality=92, icc_profile=icc)
+        im.save(os.path.join(work, "originals", original), "JPEG", quality=92, icc_profile=icc)
         px = (round(box[0] * W), round(box[1] * H), round((box[0] + box[2]) * W), round((box[1] + box[3]) * H))
-        os.makedirs(os.path.join(target, folder), exist_ok=True)
-        im.crop(px).save(os.path.join(target, folder, file), "JPEG", quality=92, icc_profile=icc, dpi=(dpi, dpi))
+        os.makedirs(os.path.join(work, folder), exist_ok=True)
+        im.crop(px).save(os.path.join(work, folder, file), "JPEG", quality=92, icc_profile=icc, dpi=(dpi, dpi))
         pages.setdefault(s["page"], {"page": s["page"], "folder": folder, "frames": []})["frames"].append({
             "frame": s["frame"], "mm": mm, "photo": "originals/" + original, "cut": folder + "/" + file,
             "crop": [round(v, 4) for v in box], "zoom": s["z"], "dpi": dpi,
@@ -98,8 +117,16 @@ def export_wall(args, out, src, extra):
             "about": "mm = frame [left, top, width, height] on the page; crop = the part of the whole photo in the frame "
                      "[left, top, width, height] as fractions of the photo; dpi = resolution of the cut in print",
             "pages": [pages[k] for k in sorted(pages)]}
-    with open(os.path.join(target, "pages.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(work, "pages.json"), "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=1)
+    # Replace only what an export writes; anything else in the folder (such as a saved project file) stays
+    os.makedirs(target, exist_ok=True)
+    for old in os.listdir(target):
+        p = os.path.join(target, old)
+        if old in ("originals", "pages.json") or old[:2].isdigit() and old[2:3] == "_" and old[3:] in MONTHS:
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    for new in os.listdir(work): os.replace(os.path.join(work, new), os.path.join(target, new))
+    os.rmdir(work)
     print(len(slots), "photos on", len(pages), "pages in", target)
     if low: print("Check the resolution of:\n  " + "\n  ".join(low))
     try:   # showing the folder is a convenience; the photos are written either way

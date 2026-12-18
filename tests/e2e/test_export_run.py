@@ -89,3 +89,10 @@ def test_wall_command_from_the_page_runs_export_py(picker, tmp_path):
     with Image.open(os.path.join(out, mar[0]["cut"])) as im:
         assert abs(im.size[0] / im.size[1] - mar[0]["mm"][2] / mar[0]["mm"][3]) < 0.02
     assert not any(names[3].split("/")[-1].rsplit(".", 1)[0] in f for f in os.listdir(os.path.join(out, "originals")))
+
+
+def test_shell_quoting_keeps_odd_names_whole(picker):
+    """Single quotes on Mac and Linux: ! $ ` " and ' in a photo name reach export.py unchanged."""
+    picker.open()
+    name = "Party! $HOME `x` \"q\" it's.jpg"
+    assert shlex.split(picker.page.evaluate("n => shq(n)", name)) == [name]

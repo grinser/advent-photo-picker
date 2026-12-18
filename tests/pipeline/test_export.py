@@ -113,17 +113,18 @@ def test_wall_export_cuts_each_photo_to_its_frame(setup):
     cover, jan = plan["pages"][0]["frames"][0], plan["pages"][1]["frames"]
     assert jan[0]["mm"] == [8.0, 13.1, 194.0, 245.9]
     # landscape photo in a portrait frame: full height, width = frame ratio / photo ratio, centred
-    w = (194.0 / 245.9) / (1600 / 1200)
+    ar = (.924 * 210) / (.828 * 297)                          # the page's unrounded frame shape
+    w = ar / (1600 / 1200)
     assert jan[0]["crop"] == [round((1 - w) / 2, 4), 0.0, round(w, 4), 1.0]
     # portrait photo in a landscape frame, zoom 2, left/bottom: half the cover share, at the left and bottom edge
-    h = (900 / 1200) / (194.0 / 120.0) / 2
+    h = (900 / 1200) / ((.924 * 210) / (.4039 * 297)) / 2
     assert cover["crop"] == [0.0, round(1 - h, 4), 0.5, round(h, 4)] and cover["zoom"] == 2
     with Image.open(os.path.join(out, "01_january", "1_a.jpg")) as im:
-        assert abs(im.size[0] / im.size[1] - 194.0 / 245.9) < 0.01 and im.size[1] == 1200
+        assert abs(im.size[0] / im.size[1] - ar) < 0.01 and im.size[1] == 1200
     with Image.open(os.path.join(out, "originals", "01_january_1_a.jpg")) as im:
         assert im.size == (1600, 1200)
     # dpi of the cut: 1200 px over 245.9 mm
-    assert jan[0]["dpi"] == round(1200 / (245.9 / 25.4))
+    assert jan[0]["dpi"] == round(1200 / (.828 * 297 / 25.4))
     assert "Check the resolution" in r.stdout                 # all three are far below 210 dpi
     assert sorted(os.listdir(photos)) + sorted(os.listdir(photos / "2026")) == before
 
@@ -133,10 +134,37 @@ def test_wall_export_replaces_its_earlier_export_only(setup):
     half = ".038,.044,.924,.4039"
     assert run(code, env, "01_door.jpg=b.jpg").returncode == 0           # an Advent export next to it stays
     assert wall(code, env, "--slot=03.1=" + half + "=50,50,1=b.jpg").returncode == 0
+    mine = os.path.join(code, "calendar-photos", "wall-2027", "project.mcfx")
+    open(mine, "w").write("saved next to the pages")                    # a file of the person's own stays too
     assert wall(code, env, "--slot=04.2=" + half + "=50,50,1=b.jpg").returncode == 0
     out = os.path.join(code, "calendar-photos")
     assert sorted(os.listdir(out)) == ["01_door.jpg", "crops.json", "wall-2027"]
-    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "originals", "pages.json"]
+    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "originals", "pages.json", "project.mcfx"]
+
+
+def test_wall_export_keeps_the_earlier_export_when_a_photo_fails(setup):
+    code, photos, env = setup
+    half = ".038,.044,.924,.4039"
+    assert wall(code, env, "--slot=03.1=" + half + "=50,50,1=b.jpg").returncode == 0
+    (photos / "broken.jpg").write_bytes(b"not a photo")
+    r = wall(code, env, "--slot=04.1=" + half + "=50,50,1=b.jpg", "--slot=04.2=" + half + "=50,50,1=broken.jpg")
+    assert r.returncode != 0
+    out = os.path.join(code, "calendar-photos", "wall-2027")
+    assert sorted(os.listdir(out)) == ["03_march", "originals", "pages.json"]
+    assert json.load(open(os.path.join(out, "pages.json")))["pages"][0]["page"] == 3
+    assert wall(code, env, "--slot=05.1=" + half + "=50,50,1=b.jpg").returncode == 0   # the next run cleans up
+    assert sorted(os.listdir(os.path.join(code, "calendar-photos"))) == ["wall-2027"]
+
+
+def test_wall_export_refuses_a_photo_folder_inside_its_folder(setup, tmp_path):
+    code, photos, env = setup
+    inner = os.path.join(code, "calendar-photos", "wall-2027", "mine")
+    os.makedirs(inner)
+    make_photo(os.path.join(inner, "c.jpg"), "2026:07:01 10:00:00", 3, size=(900, 1200))
+    data = {"src": inner, "extra": {}, "photos": []}
+    open(os.path.join(code, "data.js"), "w", encoding="utf-8").write("window.DATA=" + json.dumps(data) + ";")
+    r = wall(code, env, "--slot=01.1=.1,.1,.5,.5=50,50,1=c.jpg")
+    assert r.returncode != 0 and "is inside" in r.stderr and os.path.exists(os.path.join(inner, "c.jpg"))
 
 
 @pytest.mark.parametrize("args, message", [
@@ -145,6 +173,9 @@ def test_wall_export_replaces_its_earlier_export_only(setup):
     (("--wall=2027", "--page-mm=210,297", "--slot=01.1=.1,.1,.5=50,50,1=b.jpg"), "Can't read"),
     (("--wall=2027", "--page-mm=210,297", "--slot=13.1=.1,.1,.5,.5=50,50,1=b.jpg"), "Can't read"),
     (("--wall=2027", "--page-mm=210,297", "--slot=01.1=.1,.1,.5,.5=50,50,1=gone.jpg"), "Not found in"),
+    (("--wall=2027", "--page-mm=210,297", "--slot=01.1=.1,.1,.5,.5=50,50,1=@nobody/a.jpg"), "Not found in"),
+    (("--wall=２０２７", "--page-mm=210,297", "--slot=01.1=.1,.1,.5,.5=50,50,1=b.jpg"), "Can't read"),
+    (("--wall=2027", "--page-mm=210,297", "--slot=01.1=.1,.1,inf,.5=50,50,1=b.jpg"), "Can't read"),
     (("--wall=2027", "--page-mm=210,297", "--slot=01.1=.1,.1,.5,.5=50,50,1=b.jpg",
       "--slot=01.1=.1,.1,.5,.5=50,50,1=2026/a.jpg"), "appears twice"),
 ])
