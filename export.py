@@ -4,6 +4,11 @@ Usage: python export.py 00_cover_2025-12-28_IMG_1008.jpg=IMG_1008.HEIC 01_...=..
 Optional --crop=TARGET=X,Y: where the crop sits in that photo (0 = left/top, 0.5 = middle, 1 = right/bottom), as set
 by dragging the crop frame in the large view. The photos are not cropped; all crops go to calendar-photos/crops.json
 (left, top, width, height as fractions of the photo) for a script that fills the photo service's project file.
+Wall calendar: --wall=YEAR --page-mm=W,H and one --slot=PP.K=LEFT,TOP,WIDTH,HEIGHT=X,Y,Z=PHOTO per placed photo
+(PP page 00 cover, 01-12 months; K frame from 1; the frame as fractions of the page; X, Y the crop position in percent
+as in the page, Z the zoom). Writes calendar-photos/wall-YEAR/: one folder per page with each photo cut to its frame,
+ready to drag into the photo service's software, originals/ with the whole photos, and pages.json with frames in mm
+and crops as fractions, for a script that fills the project file.
 Reads the photo folder from data.js, never writes to it. Works on macOS, Windows and Linux."""
 import os, sys, json, subprocess
 from PIL import Image, ImageOps
@@ -20,6 +25,10 @@ OUT = os.path.join(HERE, "calendar-photos")
 for d in [SRC] + list(EXTRA.values()): outside_photos(OUT, d)
 os.makedirs(OUT, exist_ok=True)
 DOOR, COVER = 1.0, 30.5 / 21   # aspect ratios of a door and the landscape cover, as in the page's crop preview
+if any(a.startswith(("--wall=", "--slot=", "--page-mm=")) for a in sys.argv[1:]):
+    from export_wall import export_wall
+    export_wall(sys.argv[1:], OUT, SRC, EXTRA)
+    sys.exit(0)
 crops = {}
 for a in sys.argv[1:]:
     if a.startswith("--crop="):

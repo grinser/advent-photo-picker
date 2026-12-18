@@ -57,7 +57,10 @@ function wallNorm(w) {
     const slots = []; for (let k = 0; k < WALL_MAX; k++) { const s = Array.isArray(old.slots) ? old.slots[k] : null; slots.push(s && typeof s.f === "string" ? s : null); }
     pages.push(Object.assign({}, old, {m, lay, n, slots}));
   }
-  return Object.assign({}, w, {type: "wall", year: WALL_YEAR, pages});
+  /* Layouts, die vor der Regel „layouts“ von Hand gewählt wurden, haben noch kein lh: einmal alle leeren Seiten mit einem
+     anderen als dem Standard-Layout als von Hand gewählt markieren, damit die Regel sie nicht überschreibt */
+  if (!w.lv) pages.forEach(pg => { if (!pg.slots.some(Boolean) && pg.lay !== layFor(pg.m, pg.m === 0 ? 1 : 4)) pg.lh = true; });
+  return Object.assign({}, w, {type: "wall", year: WALL_YEAR, pages, lv: 1});
 }
 /* Projekt aus V2 holen (anlegen, wenn es fehlt). Gibt null zurück, wenn nicht gespeichert werden darf. */
 function wp() {

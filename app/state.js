@@ -53,6 +53,8 @@ if (!isMap(S.rules)) S.rules = {};
 if (!isMap(S.roles) || (S.pver === D.pver && S.rpver !== D.pver)) S.roles = {};  /* Rollen gelten nur für die Personen, für die sie vergeben wurden */
 /* Personen neu berechnet (neue Fotos, neuer build.py-Lauf): Namen, Rollen, Ausblenden und Zusammenlegungen über die
    gespeicherten Beispielfotos jeder Person (people.sig) auf die neuen Gruppen übertragen; ohne sig wie bisher leeren */
+/* führt die Kette der Zusammenlegungen von b zu a? Dann würde a -> b einen Kreis schließen (zwei Personen tauschen) */
+const mergeLoops = (mg, a, b) => { for (let x = b, i = 0; x !== undefined && i < 99; x = mg[x], i++) if (+x === +a) return true; return false; };
 if (S.pver !== D.pver) { const m = remapPeople(S.sig); const tr = id => m.get(+id);
   /* der alte Stand bleibt als people.old liegen: so lässt er sich später noch zuordnen, falls die Übernahme nicht klappt */
   if (hasPeopleWork()) S.pold = {pver: S.pver, names: S.names, roles: S.roles, rpver: S.rpver, merge: S.merge, hide: S.hide, sig: S.sig};
@@ -60,11 +62,13 @@ if (S.pver !== D.pver) { const m = remapPeople(S.sig); const tr = id => m.get(+i
   if (m.size) {
     Object.keys(isMap(S.names) ? S.names : {}).forEach(k => { const n = tr(k); if (n !== undefined && !(n in names)) names[n] = S.names[k]; });
     if (S.rpver === S.pver) Object.keys(S.roles).forEach(k => { const n = tr(k); if (n !== undefined && !(n in roles)) roles[n] = S.roles[k]; });
-    Object.keys(isMap(S.merge) ? S.merge : {}).forEach(k => { const a = tr(k), b = tr(S.merge[k]); if (a !== undefined && b !== undefined && a !== b) merge[a] = b; });
+    Object.keys(isMap(S.merge) ? S.merge : {}).forEach(k => { const a = tr(k), b = tr(S.merge[k]); if (a !== undefined && b !== undefined && a !== b && !(a in merge) && !mergeLoops(merge, a, b)) merge[a] = b; });
     (Array.isArray(S.hide) ? S.hide : []).forEach(k => { const n = tr(k); if (n !== undefined && !hide.includes(n)) hide.push(n); });
   }
-  S.names = names; S.roles = roles; S.merge = merge; S.hide = hide; S.pver = D.pver; S.carried = m.size; }
-{ const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { S.merge[k] = D.merge0[k]; delete S.roles[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
+  /* wer einen Namen oder eine Rolle hatte und keiner neuen Gruppe sicher zugeordnet werden konnte */
+  S.lost = new Set(Object.keys(isMap(S.names) ? S.names : {}).concat(S.rpver === S.pver && isMap(S.roles) ? Object.keys(S.roles) : []).filter(k => tr(k) === undefined)).size;
+  S.names = names; S.roles = roles; S.merge = merge; S.hide = hide; S.pver = D.pver; S.carried = new Set(Object.keys(names).concat(Object.keys(roles), Object.keys(merge), hide.map(String))).size; }
+{ const m0 = JSON.stringify(D.merge0 || {}); if (S.m0 !== m0) { Object.keys(D.merge0 || {}).forEach(k => { if (+k !== +D.merge0[k] && !mergeLoops(S.merge, k, D.merge0[k])) S.merge[k] = D.merge0[k]; delete S.roles[k]; }); S.m0 = m0; } }  /* vorgegebene Zusammenlegungen einmal übernehmen */
 const byName = new Map(P.map(p => [p.f, p]));
 /* Auswahlen zu Fotos, die in dieser data.js fehlen (anderer Ordner, anderer Zeitraum), werden nicht angezeigt, aber
    unverändert mitgespeichert. Sonst löscht der nächste Klick nach einem neuen Lauf die Auswahl eines anderen Fotostands. */
@@ -189,13 +193,18 @@ function markStale() {
     '<p class="hint">' + L("„Hier weiterarbeiten“ lädt den neuesten Stand. „Diesen Stand behalten“ ersetzt die Änderungen aus dem anderen Tab.", "“Continue here” loads the latest state. “Keep this state” replaces the changes from the other tab.") + "</p></div>";
   el.addEventListener("click", e => { const b = e.target.closest("[data-stale]"); if (!b) return;
     if (b.dataset.stale === "load") { location.reload(); return; }
-    RAW = storedRaw(); STALE = false; el.remove(); save(); });
-  document.body.appendChild(el); el.querySelector("button").focus();
+    RAW = storedRaw(); STALE = false; el.remove(); setInert(null); save(); });
+  document.body.appendChild(el); setInert(el); el.querySelector("button").focus();
 }
 window.addEventListener("storage", e => { if ((e.key === KEY2 || e.key === null) && e.newValue !== RAW && !LOCKED) markStale(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !LOCKED && !STALE && storedRaw() !== RAW) markStale(); });
-/* solange der Tab veraltet ist, kommen Tasten nicht bei der App an (außer Tab/Enter für die Knöpfe der Abdeckung) */
-document.addEventListener("keydown", e => { if (STALE && $("stale") && !$("stale").contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+/* solange der Tab veraltet ist, kommt keine Taste bei der App an; in der Abdeckung wirken Tab, Enter und Leertaste wie üblich
+   auf ihre Knöpfe, der Rest der Seite ist inert (kein Fokus, kein Klick) */
+document.addEventListener("keydown", e => { if (!STALE || !$("stale")) return; e.stopImmediatePropagation();
+  if (e.key === "Tab") { const f = [...$("stale").querySelectorAll("button")], i = f.indexOf(document.activeElement); e.preventDefault(); f[e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i + 1) % f.length].focus(); return; }
+  if (!$("stale").contains(e.target)) e.preventDefault(); }, true);
+/* alles außer el (und dem Hinweis-Toast) inert machen, oder mit null alles wieder freigeben */
+function setInert(el) { [...document.body.children].forEach(c => { if (c.id === "toast" || c.tagName === "SCRIPT") return; if (el) { if (c !== el && !c.inert) { c.inert = true; c.dataset.inert = "1"; } } else if (c.dataset.inert) { c.inert = false; delete c.dataset.inert; } }); }
 
 /* ---------- Personen: Zusammenlegen ---------- */
 P.forEach(p => { p.pe0 = p.pe.slice(); if (!p.lk) p.lk = [0, 0]; });

@@ -19,7 +19,7 @@ function toV2(s, base) {
   projects[PROJ] = Object.assign({}, objOr(projects[PROJ]), {type: "advent", fin: s.fin, cover: s.cover, kcover: s.kcover, pin: s.pin, cp: s.cp});
   return Object.assign({}, b, {v: 2,
     pool: Object.assign({}, objOr(b.pool), {sel: s.sel, rej: s.rej, seen: s.seen, last: s.last}),
-    people: Object.assign({}, objOr(b.people), {names: s.names, sig: s.sig, old: s.pold, roles: s.roles, rpver: s.rpver, merge: s.merge, hide: s.hide, pver: s.pver, m0: s.m0}),
+    people: Object.assign({}, objOr(b.people), {names: s.names, sig: s.sig, old: s.pold !== undefined ? s.pold : objOr(b.people).old, roles: s.roles, rpver: s.rpver, merge: s.merge, hide: s.hide, pver: s.pver, m0: s.m0}),
     places: s.pl, projects, active: typeof b.active === "string" ? b.active : PROJ,
     ui: Object.assign({}, objOr(b.ui), {plain: s.plain, crop: s.crop, kgen: s.kgen, rules: s.rules})});
 }

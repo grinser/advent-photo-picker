@@ -59,3 +59,18 @@ def test_a_write_without_storage_event_is_caught_on_save(picker):
     star_one(picker)
     expect(picker.page.locator("#stale")).to_be_visible()
     assert picker.page.evaluate("k => localStorage.getItem(k)", DEMO_KEY2) == before
+
+
+def test_keys_stay_in_the_cover_and_never_reach_the_app(picker):
+    picker.open()
+    b = second_tab(picker)
+    star_one(b)
+    expect(picker.page.locator("#stale")).to_be_visible()
+    sel = sorted(picker.state()["sel"])
+    for _ in range(4):
+        picker.page.keyboard.press("Tab")
+        assert picker.page.evaluate("() => $('stale').contains(document.activeElement)")
+    picker.page.keyboard.press("Shift+Tab")
+    assert picker.page.evaluate("() => $('stale').contains(document.activeElement)")
+    picker.page.keyboard.press("s")
+    assert sorted(picker.state()["sel"]) == sel

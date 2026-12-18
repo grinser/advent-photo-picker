@@ -217,6 +217,12 @@ files are named `00_cover_…` and `01_…` to `24_…`, so the number is the do
 replace the old ones. `calendar-photos/crops.json` lists where each crop sits, for the [recipe](RECIPE.md) that fills
 a project file. Then drag the photos into your photo service's software and check the crop of every door there.
 
+For the wall calendar, Export … gives a command that writes `calendar-photos/wall-<year>/`. Each page gets a folder
+(`00_cover`, `01_january` to `12_december`) with its photos already cut to the frames, so you can drag them into the
+same layout in your photo service's software. `originals/` holds the whole photos, and `pages.json` lists each frame
+in millimetres on the page with the crop and the resolution in print, for a script that fills the project file. The
+command lists every photo with less than 210 dpi in its frame.
+
 To let an AI agent put them into the calendar project for you, see [RECIPE.md](RECIPE.md).
 
 ## Try it without your photos
