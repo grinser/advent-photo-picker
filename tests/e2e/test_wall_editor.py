@@ -371,3 +371,19 @@ def test_other_suggestions_on_the_page_stay_when_a_photo_is_placed(picker):
     assert r["after"][1:] == r["before"][1:] and r["after"][0] is None     # the rest stays as it was
     picker.page.evaluate("() => wallRemove(4, 0)")
     assert picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4]).slice(1, wp().pages[4].n)") == r["before"][1:]
+
+
+def test_names_and_roles_survive_a_new_build_with_renumbered_people(picker):
+    picker.open()
+    picker.page.evaluate("() => { S.names = {0: 'A'}; save(); }")
+    assert picker.raw()["people"]["sig"]["0"]                       # sample photos are saved with the names
+    # an older store from before a new build.py run: other ids, other pver, sample photos of today's people 0 and 1
+    picker.page.evaluate("""() => { const files = id => P.filter(p => p.pe0.includes(id)).map(p => p.f).slice(0, 20);
+      V2.people = Object.assign({}, V2.people, {pver: 'old', rpver: 'old', names: {10: 'A', 12: 'Gone'}, roles: {10: 'kind'}, merge: {11: 10}, hide: [12],
+        sig: {10: files(0), 11: files(1), 12: ['nope1.jpg', 'nope2.jpg', 'nope3.jpg']}});
+      localStorage.setItem(KEY2, JSON.stringify(V2)); }""")
+    picker.open()
+    st = picker.page.evaluate("() => ({names: S.names, roles: S.roles, merge: S.merge, hide: S.hide, pver: S.pver === D.pver})")
+    assert st == {"names": {"0": "A"}, "roles": {"0": "kind"}, "merge": {"1": 0}, "hide": [], "pver": True}
+    assert picker.raw()["people"]["pver"] == picker.page.evaluate("() => D.pver")    # saved right away
+    assert "übernommen" in picker.page.locator("#toast").inner_text()
