@@ -206,7 +206,7 @@ function toggleCover(p) { if (isWall()) { wallToggle(p, 0); return; } if (cover 
 function toggleRej(p) { if (rej.has(p.f)) rej.delete(p.f); else { if (adventGuard(p)) return; lostRole(p); rej.add(p.f); sel.delete(p.f); fin.delete(p.f); delete S.pin[p.f]; if (cover === p.f) cover = ""; } changed(p); }
 
 /* ---------- Position merken (URL-Anker): Filter, Scroll-Stelle und offenes Bild überleben ein Neuladen ---------- */
-let anchor = "", scrollTimer = 0;
+let anchor = "", scrollTimer = 0, hashW = null;
 function writeHash() {
   const q = new URLSearchParams();
   if (F.month) q.set("m", F.month); if (F.place !== "") q.set("o", F.place); if (F.person !== "") q.set("p", F.person);
@@ -215,6 +215,12 @@ function writeHash() {
   if (F.src) q.set("q", F.src);
   if (F.sort !== "t") q.set("s", F.sort);
   if (cur) q.set("bild", cur.f); else if (anchor) q.set("bei", anchor);
+  /* Wandkalender: Projekt, Seite im Editor (oder Übersicht) und Durchblättern gehören auch in die Adresse */
+  if (typeof WE !== "undefined" && isWall()) {
+    q.set("pj", ACTIVE);
+    if (F.fin && WE.ov) q.set("seite", "alle"); else if (F.fin && WE.m !== null) q.set("seite", WE.m);
+    if (WS.on) q.set("blatt", WS.m);
+  }
   const h = "#" + q.toString();
   if (h === (location.hash || "#")) return;
   try { history.replaceState(null, "", h); } catch (e) { try { location.replace(h); } catch (e2) {} }
@@ -226,7 +232,8 @@ function readHash() {
   F.src = q.get("q") || ""; if (F.src && F.src !== "wa" && F.src !== "s:" && !EXTRA.includes(F.src.slice(2))) F.src = "";
   if (F.month && !months.includes(F.month)) F.month = "";
   if (F.place !== "" && F.place !== "x" && !D.places[+F.place]) F.place = "";
-  anchor = q.get("bei") || ""; return q.get("bild") || "";
+  anchor = q.get("bei") || ""; hashW = {pj: q.get("pj"), seite: q.get("seite"), blatt: q.get("blatt")};
+  return q.get("bild") || "";
 }
 function topTile() {
   const ts = document.querySelectorAll("#main .t"); if (!ts.length) return "";

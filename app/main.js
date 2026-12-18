@@ -189,7 +189,7 @@ document.addEventListener("keydown", e => {
 $("exCopy").textContent = L("Befehl kopieren", "Copy command");
 $("bLang").textContent = L("English", "Deutsch");
 $("bLang").onclick = () => { try { localStorage.setItem("advent24-lang", L("en", "de")); } catch (e) {} location.reload(); };
-const openAtStart = readHash();
+const openAtStart = readHash(); hashWall(hashW);
 if (!D.photos.some(p => p.lk && p.lk[1] > 0)) { $("bLook").hidden = true; F.look = false; }  /* look2.py is optional */
 try { if (anchor || openAtStart) history.scrollRestoration = "manual"; } catch (e) {}
 $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src;
@@ -210,3 +210,12 @@ else if (S.carried !== undefined) { save(); if (S.carried) toast(L("Die Personen
 else if (V2 && !isMap(objOr(V2.people).sig) && hasPeopleWork()) save();
 if (anchor) scrollToFile(anchor);
 if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }
+else hashShow(hashW);
+/* Adresse von Hand geändert (oder Lesezeichen im selben Tab): Filter, Wandseite, Großansicht und Durchblättern übernehmen */
+window.addEventListener("hashchange", () => {
+  const b = readHash(); hashWall(hashW);
+  $("sSort").value = F.sort; $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src;
+  render(); syncAria();
+  if (b && byName.has(b)) { if (!cur || cur.f !== b) openLb(byName.get(b)); } else if (cur) closeLb();
+  if (!cur) { hashShow(hashW); if (anchor) scrollToFile(anchor); }
+});

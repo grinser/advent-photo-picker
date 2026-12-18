@@ -409,7 +409,7 @@ function showRender() {
     '<button class="wsnav next" data-ws="1" aria-label="' + L("Nächste Seite", "Next page") + '"' + (WS.m < w.pages.length - 1 ? "" : " disabled") + ">›</button>";
   el.setAttribute("aria-label", L("Wandkalender ", "Wall calendar ") + WALL_YEAR + ", " + pageName(pg.m));
 }
-function showGo(m) { const w = wp(); if (!w) return; WS.m = Math.max(0, Math.min(w.pages.length - 1, m)); showRender(); }
+function showGo(m) { const w = wp(); if (!w) return; WS.m = Math.max(0, Math.min(w.pages.length - 1, m)); showRender(); writeHash(); }
 function showOpen(m) {
   if (!wp()) return; let el = $("wshow");
   if (!el) { el = document.createElement("div"); el.id = "wshow"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.tabIndex = -1; document.body.appendChild(el);
@@ -422,7 +422,19 @@ function showOpen(m) {
 function showClose() {
   const el = $("wshow"); if (!el || !WS.on) return; WS.on = false; el.hidden = true;
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
-  if (WS.m !== WE.m && !WE.ov) wGo(WS.m); requestAnimationFrame(() => { const f = WS.back && WS.back.isConnected && WS.back !== document.body ? WS.back : document.querySelector("#main [data-wshow]"); if (f) f.focus(); });
+  if (WS.m !== WE.m && !WE.ov) wGo(WS.m); else writeHash(); requestAnimationFrame(() => { const f = WS.back && WS.back.isConnected && WS.back !== document.body ? WS.back : document.querySelector("#main [data-wshow]"); if (f) f.focus(); });
+}
+/* Adresse (#pj=…&seite=…&blatt=…) beim Laden oder nach einer Änderung von Hand anwenden: vor render() aufrufen, das Durchblättern danach */
+function hashWall(h) {
+  if (!h) return;
+  if ((h.pj === PROJ || h.pj === WID) && h.pj !== ACTIVE && (h.pj === PROJ || wp())) { ACTIVE = h.pj; if (V2) V2.active = h.pj; $("sProj").value = ACTIVE; }
+  if (!isWall() || !wp()) return;
+  if (h.seite === "alle") WE.ov = true;
+  else if (h.seite !== null && /^\d+$/.test(h.seite) && +h.seite < wp().pages.length) { WE.m = +h.seite; WE.ov = false; WE.alt = 0; WE.k = Math.max(0, firstEmpty(wp().pages[WE.m], 0)); }
+}
+function hashShow(h) {
+  const m = h && h.blatt !== null && /^\d+$/.test(h.blatt) ? +h.blatt : -1;
+  if (m >= 0 && isWall() && wp()) { if (WS.on) showGo(m); else showOpen(m); } else if (WS.on) showClose();
 }
 /* Tasten im Durchblättern: vor allen anderen Tasten der App */
 document.addEventListener("keydown", e => {
