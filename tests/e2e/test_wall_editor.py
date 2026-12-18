@@ -387,3 +387,18 @@ def test_names_and_roles_survive_a_new_build_with_renumbered_people(picker):
     assert st == {"names": {"0": "A"}, "roles": {"0": "kind"}, "merge": {"1": 0}, "hide": [], "pver": True}
     assert picker.raw()["people"]["pver"] == picker.page.evaluate("() => D.pver")    # saved right away
     assert "übernommen" in picker.page.locator("#toast").inner_text()
+    assert picker.raw()["people"]["old"]["names"] == {"10": "A", "12": "Gone"}   # the old state stays for a later fix
+
+
+def test_merges_alone_are_carried_over_too(picker):
+    picker.open()
+    # merges and roles but no names: the samples are saved on start as well
+    picker.page.evaluate("() => save()")
+    picker.page.evaluate("() => { V2.people = Object.assign({}, V2.people, {names: {}, merge: {1: 0}, roles: {0: 'kind'}, rpver: D.pver}); delete V2.people.sig; localStorage.setItem(KEY2, JSON.stringify(V2)); }")
+    picker.open()
+    sig = picker.raw()["people"]["sig"]
+    assert sig["0"] and sig["1"]
+    picker.page.evaluate("() => { V2 = JSON.parse(localStorage.getItem(KEY2)); V2.people.pver = 'old'; V2.people.rpver = 'old'; localStorage.setItem(KEY2, JSON.stringify(V2)); }")
+    picker.open()
+    assert picker.page.evaluate("() => [S.merge, S.roles]") == [{"1": 0}, {"0": "kind"}]
+    assert picker.raw()["people"]["old"]["merge"] == {"1": 0}

@@ -144,7 +144,7 @@ if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); t
 if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000); }
 /* Personen: nach einem neuen build.py-Lauf übertragene Namen melden und speichern; sonst die Beispielfotos (people.sig)
    einmal sichern, damit Namen und Rollen den nächsten Lauf überstehen */
-else if (S.carried !== undefined) { save(); if (S.carried) toast(L("Die Personen wurden neu berechnet. Namen, Rollen und Zusammenlegungen von " + S.carried + " Personen sind übernommen; prüfe sie unter Personen.", "People were computed again. Names, roles and merges of " + S.carried + " people were carried over; check them under People."), 8000); }
-else if (V2 && !isMap(objOr(V2.people).sig) && Object.keys(S.names).length) save();
+else if (S.carried !== undefined) { save(); if (S.carried) toast(L("Die Personen wurden neu berechnet. Namen, Rollen und Zusammenlegungen von " + S.carried + " Personen sind übernommen; prüfe sie unter Personen.", "People were computed again. Names, roles and merges of " + S.carried + " people were carried over; check them under People."), 15000); }
+else if (V2 && !isMap(objOr(V2.people).sig) && hasPeopleWork()) save();
 if (anchor) scrollToFile(anchor);
 if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }
