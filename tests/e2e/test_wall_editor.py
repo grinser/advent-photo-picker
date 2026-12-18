@@ -208,7 +208,7 @@ def test_roles_are_set_in_the_people_dialog_and_saved(picker):
 def test_rules_panel_switches_weights_and_defaults(picker):
     to_wall(picker)
     go_page(picker, 4)
-    picker.page.click("[data-wrules]")
+    picker.page.click('[data-wrules="1"]')
     assert picker.page.locator(".wrules .wr").count() == picker.page.evaluate("() => RULES.length")
     assert picker.page.locator(".wrules").get_by_text("mindestens zwei Personen").count() == 2   # no roles yet
     picker.page.uncheck('[data-rule-on="nachbarmonat"]')
@@ -232,7 +232,7 @@ def test_rules_panel_switches_weights_and_defaults(picker):
     picker.page.reload()
     go_page(picker, 4)
     assert picker.page.evaluate("() => [ruleOn(RULE('nachbarmonat')), ruleW(RULE('eine_szene')), ruleMin(RULE('eine_szene'))]") == [False, 4.5, 90]
-    picker.page.click("[data-wrules]")
+    picker.page.click('[data-wrules="1"]')
     picker.page.click("[data-rule-reset]")
     assert picker.raw()["ui"]["rules"] == {}
     picker.page.evaluate("() => { S.rules = {druck: {gewicht: -3}, form: {gewicht: 99}, eine_szene: {minuten: 'x'}}; }")
@@ -300,9 +300,26 @@ def test_a_role_change_puts_the_mark_back_on_the_suggestion(picker):
     picker.page.evaluate("() => wSetK(0)")
     picker.page.keyboard.press("ArrowRight")
     picker.page.keyboard.press("ArrowRight")
-    picker.page.click("[data-wrules]")
+    picker.page.click('[data-wrules="1"]')
     picker.page.click(".wrules [data-pv]")
     pid = picker.page.evaluate("() => EP[0].id")
     picker.page.select_option(f'[data-prole="{pid}"]', "kind")
     picker.page.click("#pvClose")
     assert picker.page.evaluate("() => vis[WE.alt].f === ghostsOf(wp(), wp().pages[4])[0]")
+
+
+def test_rules_overlay_closes_with_esc_the_x_and_a_click_beside_it(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    rules = picker.page.locator(".wrules")
+    picker.page.click('[data-wrules="1"]')
+    assert rules.is_visible() and picker.page.evaluate("() => document.activeElement.dataset.ruleOn") == "kinder_seite"
+    picker.page.keyboard.press("Escape")                          # closes the overlay, not the page
+    assert rules.count() == 0 and picker.page.evaluate("() => WE.ov") is False
+    picker.page.click('[data-wrules="1"]')
+    picker.page.click(".wrules .x")
+    assert rules.count() == 0
+    picker.page.click('[data-wrules="1"]')
+    before = slots(picker, 4)
+    picker.page.locator(".sheet.big .fr").nth(1).click()         # a click beside it only closes it
+    assert rules.count() == 0 and slots(picker, 4) == before
