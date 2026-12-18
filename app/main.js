@@ -24,13 +24,14 @@ document.addEventListener("click", e => {
   }
   if (!$("pv").hidden) {
     const q = a => e.target.closest("[" + a + "]");
-    if (q("data-pn")) return;
+    if (q("data-pn") || q("data-prole")) return;
     if (q("data-split")) { const id = +q("data-split").dataset.split; D.persons.forEach(x => { if (x.id !== id && root(x.id) === id) delete S.merge[x.id]; }); pvChanged(); return; }
     if (q("data-hide")) { const id = +q("data-hide").dataset.hide; S.hide = S.hide.includes(id) ? S.hide.filter(x => x !== id) : S.hide.concat(id); pvChanged(); return; }
     if (q("data-show")) { F.person = q("data-show").dataset.show; closePv(); return; }
     if (q("data-pc")) { const id = +q("data-pc").dataset.pc; if (pick.has(id)) pick.delete(id); else pick.add(id); renderPv(); }
     return;
   }
+  if (isWall() && F.fin && e.target.closest("#main") && wallClick(e)) return;
   const t = e.target.closest(".t");
   if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
   const m = e.target.closest("[data-m]"); if (m) { F.month = m.dataset.m; render(); return; }
@@ -58,6 +59,16 @@ $("lCrop").value = cropMode; $("lCrop").onchange = e => { setCrop(e.target.value
 $("lbimg").addEventListener("load", drawCrop); window.addEventListener("resize", drawCrop);
 $("lFin").onclick = () => toggleFin(cur); let dragDoor = null;
 const clearSwap = () => document.querySelectorAll("#main .t.swap, #main .t.dragging").forEach(el => { el.classList.remove("swap", "dragging"); delete el.dataset.swap; });
+$("main").addEventListener("dragstart", e => { if (isWall()) { wallDragStart(e); return; } });
+$("main").addEventListener("dragover", e => { if (isWall()) wallDragOver(e); });
+$("main").addEventListener("drop", e => { if (isWall()) wallDrop(e); });
+$("main").addEventListener("dragend", () => { if (isWall()) wallDragEnd(); });
+$("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, t.value); t.blur(); } });
+$("sProj").insertAdjacentHTML("beforeend", '<option value="' + WID + '">' + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + "</option>");
+$("sProj").onchange = e => { setProject(e.target.value); e.target.blur(); };
+$("bNoAdv").onclick = () => { F.noadv = !F.noadv; if (F.noadv) F.onlyadv = false; render(); };
+$("bOnlyAdv").onclick = () => { F.onlyadv = !F.onlyadv; if (F.onlyadv) F.noadv = false; render(); };
+$("lPage").onchange = e => { const v = e.target.value; e.target.blur(); if (cur && v !== "") wallPlace(cur, +v); };
 $("main").addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".t.fin"); if (!t || !F.fin || !door.size) return; dragDoor = P[+t.dataset.i]; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragDoor.f); });
 $("main").addEventListener("dragover", e => {
   if (!dragDoor) return; const t = e.target.closest(".t.fin"), q = t && P[+t.dataset.i];
@@ -73,7 +84,7 @@ $("main").addEventListener("drop", e => {
 $("main").addEventListener("dragend", () => { dragDoor = null; clearSwap(); });
 document.addEventListener("click", e => { if (e.target.id === "unpin") { S.pin = {}; save(); calcDoors(); render(); toast(L("Alle Türchen wieder nach Datum.", "All doors are ordered by date again.")); } });
 $("lDoor").onchange = e => { e.target.blur(); if (cur) pinDoor(cur, +e.target.value); }; $("lCov").onclick = () => toggleCover(cur); $("lBack").onclick = backToVis;
-$("exAll").onclick = () => { sel.forEach(f => fin.add(f)); save(); render(); openEx(); };
+$("exAll").onclick = () => { if (isWall()) return; sel.forEach(f => fin.add(f)); save(); render(); openEx(); };
 $("sSort").onchange = e => { F.sort = e.target.value; render(); };
 $("sPlace").onchange = e => { F.place = e.target.value; render(); };
 $("lSel").onclick = () => toggleSel(cur); $("lRej").onclick = () => toggleRej(cur);
@@ -83,16 +94,17 @@ $("bTheme").onclick = () => { S.plain = !S.plain; document.body.classList.toggle
 $("bEx").onclick = openEx; $("exClose").onclick = () => { $("ex").hidden = true; };
 $("exCopy").onclick = () => { $("excmd").select(); try { navigator.clipboard.writeText($("excmd").value); } catch (e) { document.execCommand("copy"); } $("exCopy").textContent = L("Kopiert ✓", "Copied ✓"); setTimeout(() => $("exCopy").textContent = L("Befehl kopieren", "Copy command"), 1500); };
 $("exJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(toV2(state(), V2), null, 1)], {type: "application/json"})); a.download = L("adventkalender-auswahl.json", "advent-calendar-selection.json"); a.click(); };
-$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) V2 = mergeV2(V2, j0); save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
+$("exLoad").onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j0 = JSON.parse(r.result); if (!isObj(j0) || (j0.v !== undefined && !isV2(j0))) throw 0; const j = isV2(j0) ? fromV2(j0) : j0; keep = keepOf(j); sel = new Set(arr(j.sel).filter(x => byName.has(x))); rej = new Set(arr(j.rej).filter(x => byName.has(x))); fin = new Set(arr(j.fin).filter(x => sel.has(x))); cover = covers(j).find(x => byName.has(x)) || ""; seen = new Set(j.seen || []); lastSeen = j.last || ""; if (j.pver === D.pver) { S.names = j.names || {}; S.roles = isObj(j.roles) ? j.roles : {}; S.merge = j.merge || {}; S.hide = j.hide || []; } if (j.pl && j.pl.merge && j.pl.names) S.pl = j.pl; if (isObj(j.rules)) S.rules = j.rules; if (isObj(j.pold)) S.pold = j.pold; wFresh(); WE.ghost = {}; S.cp = cleanCp(j.cp); S.pin = cleanPin(j.pin); if (isV2(j0)) { V2 = mergeV2(V2, j0); V2.active = ACTIVE; wallOk = false; } save(); applyMerge(); applyPlaces(); render(); openEx(); } catch (err) { alert(L("Datei nicht lesbar.", "Can't read this file.")); } }; r.readAsText(f); };
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !$("mp").hidden) { closePops(); return; }
-  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !(e.target.type === "checkbox" && e.key !== " ")) || e.target.tagName === "SELECT") return;  /* Schalter: nur die Leertaste gehört ihnen */
   if (e.key === "Escape" && (!$("fp").hidden || !$("gp").hidden)) { closePops(); return; }
   if (!$("pv").hidden) { if (e.key === "Escape") closePv(); return; }
   if (!$("plv").hidden) { if (e.key === "Escape") closePlv(); return; }
   if (!$("mp").hidden) { if (e.key === "Escape") closePops(); return; }
   if (!$("ex").hidden) { if (e.key === "Escape") $("ex").hidden = true; return; }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!cur && isWall() && F.fin && wallKey(e)) return;
   if (e.key === "n" || e.key === "N") { nextUnseen(); return; }
   if (!cur) {
     const mv = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
@@ -116,7 +128,7 @@ document.addEventListener("keydown", e => {
   else if (e.key === "f" || e.key === "F") toggleFin(cur);
   else if (e.key === "t" || e.key === "T") toggleCover(cur);
   else if (e.key === "b" || e.key === "B") backToVis();
-  else if (e.key === "z" || e.key === "Z") { const o = ["a", "", "d", "q", "h"]; setCrop(o[(o.indexOf(cropMode) + 1) % o.length]); }
+  else if ((e.key === "z" || e.key === "Z") && !isWall()) { const o = ["a", "", "d", "q", "h"]; setCrop(o[(o.indexOf(cropMode) + 1) % o.length]); }
   else if ("1234".includes(e.key)) { tab = ["n", "m", "p", "pe"][+e.key - 1]; lbStrip(); }
 });
 $("exCopy").textContent = L("Befehl kopieren", "Copy command");
@@ -131,5 +143,9 @@ applyPlaces();
 render();
 if (keep.sel.length && P.length && S.kgen !== D.gen) { S.kgen = D.gen; save(); toast(L(keep.sel.length + " Fotos deiner Vorauswahl fehlen in diesem Fotostand. Sie bleiben gespeichert und sind wieder da, wenn du den alten Stand lädst.", keep.sel.length + " shortlisted photos are not in this photo set. They stay saved and come back when you load the old set again.")); }
 if (LOCKED) { saveWarned = true; toast(lockedMsg(), 10000); }
+/* Personen: nach einem neuen build.py-Lauf übertragene Namen melden und speichern; sonst die Beispielfotos (people.sig)
+   einmal sichern, damit Namen und Rollen den nächsten Lauf überstehen */
+else if (S.carried !== undefined) { save(); if (S.carried || S.lost) toast(L("Die Personen wurden neu berechnet. ", "People were computed again. ") + (S.carried ? L("Namen, Rollen und Zusammenlegungen von " + S.carried + " Personen sind übernommen; prüfe sie unter Personen.", "Names, roles and merges of " + S.carried + " people were carried over; check them under People.") : "") + (S.lost ? L(" " + S.lost + " Personen mit Namen oder Rolle ließen sich nicht sicher zuordnen; vergib sie unter Personen neu.", " " + S.lost + " people with a name or role could not be matched safely; set them again under People.") : ""), 15000); }
+else if (V2 && !isMap(objOr(V2.people).sig) && hasPeopleWork()) save();
 if (anchor) scrollToFile(anchor);
 if (openAtStart && byName.has(openAtStart)) { if (!anchor) scrollToFile(openAtStart); openLb(byName.get(openAtStart)); }

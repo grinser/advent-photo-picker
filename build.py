@@ -232,8 +232,18 @@ if F:
                 cv2.imwrite(os.path.join(OUT, "faces", "p%d_%d.jpg" % (pid, n)), cv2.resize(crop, (200, 200))); n += 1
         persons.append({"id": pid, "c": len(ph[l]), "n": n})
 
+def face_box(r):
+    """Area of all clear faces as fractions of the photo [left, top, right, bottom], or None. The boxes were measured on
+    the preview (long side at most 1600 px), so they are scaled with the preview size, which keeps the photo's shape."""
+    fs = [f["b"] for f in r.get("fa", []) if f.get("c", 0) >= 0.88 and f.get("b")]
+    if not fs or not r.get("w") or not r.get("h"): return None
+    s = min(1.0, 1600 / max(r["w"], r["h"])); pw, ph = r["w"] * s, r["h"] * s
+    c = lambda v: round(min(1.0, max(0.0, v)), 3)
+    return [c(min(b[0] for b in fs) / pw), c(min(b[1] for b in fs) / ph), c(max(b[0] + b[2] for b in fs) / pw), c(max(b[1] + b[3] for b in fs) / ph)]
+
 photos = [{"f": r["f"], "t": r["t"], "g": r["g"], "m": r["m"], "p": r.get("p", -1), "s": r["s"], "fl": r["fl"],
-           "pe": sorted(r.get("pe", [])), "nf": len([f for f in r.get("fa", []) if f["c"] >= 0.88]), "na": max(r.get("nlo", 0), len(r.get("fa", []))), "w": r["w"], "h": r["h"], "lk": r["lk"], "ec": r["ec"], **({"mine": r["mine"]} if r.get("mine") else {})} for r in rows]
+           "pe": sorted(r.get("pe", [])), "nf": len([f for f in r.get("fa", []) if f["c"] >= 0.88]), "na": max(r.get("nlo", 0), len(r.get("fa", []))), "w": r["w"], "h": r["h"], "lk": r["lk"], "ec": r["ec"], **({"mine": r["mine"]} if r.get("mine") else {}),
+           **({"fb": face_box(r)} if face_box(r) else {})} for r in rows]
 import hashlib
 pver = hashlib.md5(json.dumps([[p["f"], p["pe"]] for p in photos if p["pe"]]).encode()).hexdigest()[:10]
 merge0 = {}

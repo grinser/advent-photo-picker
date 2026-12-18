@@ -1,6 +1,8 @@
 "use strict";
 /* Galerie: Filter, Kacheln, Kopf, Auswahl, URL-Anker, Tastatur-Markierung */
 function match(p) {
+  if (F.noadv && (fin.has(p.f) || cover === p.f)) return false;
+  if (F.onlyadv && !(fin.has(p.f) || cover === p.f)) return false;
   if (F.month && ym(p) !== F.month) return false;
   if (F.place !== "" && (F.place === "x" ? !p.eo : p.eo || p.ep !== +F.place)) return false;
   if (F.person !== "" && !p.pe.includes(+F.person)) return false;
@@ -18,21 +20,27 @@ function match(p) {
   return true;
 }
 function tile(p, extra) {
-  const c = ["t"]; if (sel.has(p.f)) c.push("sel"); if (fin.has(p.f)) c.push("fin"); if (rej.has(p.f)) c.push("rej"); else if (isOut(p)) c.push("out"); if (extra) c.push(extra);
+  const wa = isWall() ? wallWhere(p.f) : null, onFin = isWall() ? !!wa : fin.has(p.f);
+  const c = ["t"]; if (sel.has(p.f)) c.push("sel"); if (onFin) c.push("fin"); if (rej.has(p.f)) c.push("rej"); else if (isOut(p)) c.push("out"); if (extra) c.push(extra);
   if (seen.has(p.f)) c.push("seen"); if (extra === undefined && p.f === lastSeen) c.push("last");
   let b = "";
-  if (p.f === cover) b += '<span class="cv">' + L("Titelbild", "Cover") + '</span>';
+  if (isWall()) { const a = advLabel(p); if (a) b += '<span class="adv">' + esc(a) + '</span>'; }
+  else if (p.f === cover) b += '<span class="cv">' + L("Titelbild", "Cover") + '</span>';
+  { const y = otherYear(p); if (y) b += '<span class="yr" title="' + L("Aufgenommen ", "Taken in ") + y + '">' + y + "</span>"; }
   if (gsz[p.g] > 1) b += "<span>⧉ " + gsz[p.g] + "</span>";
   if (p.lk[1] > 0) b += "<span" + (allLook(p) ? ' style="color:#9be3b9"' : "") + ' title="' + p.lk[0] + L(" von ", " of ") + p.lk[1] + L(" schauen zur Kamera", " look at the camera") + '">👁 ' + p.lk[0] + "/" + p.lk[1] + "</span>";
   if (p.ec > 0) b += '<span class="r" title="' + L("Gesichter mit geschlossenen Augen", "Faces with closed eyes") + '">' + L("Augen zu ", "Eyes closed ") + p.ec + "</span>";
   p.fl.forEach(f => { if (BAD.includes(f)) b += '<span class="r">' + LBL[f] + "</span>"; });
   if (rej.has(p.f)) b += '<span class="r">' + L("abgelehnt", "rejected") + '</span>';
-  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + tileSrcset(p) + '" sizes="' + tileW + 'px"' : "") + ' alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door" data-door="1" title="' + (fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
+  return '<div class="' + c.join(" ") + '" data-i="' + p.i + '" title="' + esc(fmt(p)) + L(" · Qualität ", " · quality ") + p.s + '"><img loading="lazy" src="' + url("thumbs", p) + '"' + (extra === undefined ? ' srcset="' + tileSrcset(p) + '" sizes="' + tileW + 'px"' : "") + ' alt=""><div class="star" data-star="1" title="' + (sel.has(p.f) ? L("In der Vorauswahl, anklicken zum Entfernen", "On the shortlist, click to remove") : L("In die Vorauswahl", "Add to the shortlist")) + '">' + "★" + '</div><div class="door' + (isWall() ? " cal" + (wa ? "" : " off") : "") + '" data-door="1" title="' + (isWall() ? (wa ? L("Auf der Seite ", "On the page ") + pageName(wa.m) + L(", anklicken zum Herunternehmen", ", click to remove") : L("Auf die Seite ", "Put on the page ") + pageName(photoMonth(p)) + L(" legen", "")) : fin.has(p.f) ? (door.has(p.f) ? L("Türchen ", "Door ") + door.get(p.f) : L("Im Finale", "In the final round")) + L(", anklicken, um das Türchen zu entfernen", ", click to remove the door") : L("Zum Türchen machen", "Make it a door")) + '">' + (isWall() ? (wa ? pageShort(wa.m) : "+") : fin.has(p.f) ? door.get(p.f) || "✓" : "+") + '</div><div class="bd">' + b + "</div></div>";
 }
 function render() {
   calcDoors();
+  document.body.classList.toggle("wpage", isWall() && F.fin);  /* Seiten-Editor: Monats-, Personen- und Ortszeilen filtern dort nichts, sie weichen dem Kalenderblatt */
+  if (isWall() && F.fin) { $("main").innerHTML = renderPages(); $("first").hidden = true; gc = null; showTileStep(); head(); return; }  /* renderPages setzt vis: die Vorschläge des gewählten Rahmens */
   vis = P.filter(match);
   if (F.sort === "s") vis.sort((a, b) => b.s - a.s || a.t - b.t);
+  else if (F.sort === "r") { const sc = new Map(vis.map(p => [p, rankScore(p)])); vis.sort((a, b) => sc.get(b) - sc.get(a) || a.t - b.t); }
   /* In der Türchen-Ansicht steht das Titelbild immer ganz oben, auch wenn ein Filter (Monat, Ort, Format …) es sonst ausblenden würde */
   const cov = F.fin && cover ? byName.get(cover) : null;
   if (cov) vis = vis.filter(p => p !== cov);
@@ -47,15 +55,15 @@ function render() {
     let k = ""; const nm = {}; vis.forEach(p => { const m = ym(p); nm[m] = (nm[m] || 0) + 1; });
     vis.forEach(p => { const m = ym(p); if (m !== k) { h += (k ? "</div>" : "") + "<h2>" + moName(m) + '<span class="n">' + nm[m] + (nm[m] === 1 ? L(" Bild", " photo") : L(" Bilder", " photos")) + '</span><span class="hs" data-hs="' + m + '"></span></h2><div class=\'grid\'>'; k = m; } h += tile(p); });
     if (k) h += "</div>";
-  } else h = '<h2>' + L("Nach Qualität", "By quality") + '<span class="n">' + vis.length + (vis.length === 1 ? L(" Bild", " photo") : L(" Bilder", " photos")) + "</span></h2><div class='grid'>" + vis.map(p => tile(p)).join("") + "</div>";
-  if (byDoor && door.size > 1) h = '<p class="hint" id="swaphint">' + L("Die Türchen stehen in Kalender-Reihenfolge. Zieh ein Türchen auf ein anderes, dann tauschen die beiden ihre Plätze. Ohne Tausch gilt das Datum.", "The doors are in calendar order. Drag a door onto another to swap their places. Without a swap, the date decides.") + (Object.keys(S.pin).length ? ' <button id="unpin">' + L("Wieder nach Datum ordnen", "Order by date again") + "</button>" : "") + "</p>" + h;
+  } else h = '<h2>' + (F.sort === "r" ? L("Empfohlen", "Recommended") : L("Nach Qualität", "By quality")) + '<span class="n">' + vis.length + (vis.length === 1 ? L(" Bild", " photo") : L(" Bilder", " photos")) + "</span></h2><div class='grid'>" + vis.map(p => tile(p)).join("") + "</div>";
+  if (byDoor && door.size > 1 && !isWall()) h = '<p class="hint" id="swaphint">' + L("Die Türchen stehen in Kalender-Reihenfolge. Zieh ein Türchen auf ein anderes, dann tauschen die beiden ihre Plätze. Ohne Tausch gilt das Datum.", "The doors are in calendar order. Drag a door onto another to swap their places. Without a swap, the date decides.") + (Object.keys(S.pin).length ? ' <button id="unpin">' + L("Wieder nach Datum ordnen", "Order by date again") + "</button>" : "") + "</p>" + h;
   if (cov) { h = "<h2>" + L("Titelbild", "Cover") + "</h2><div class='grid'>" + tile(cov) + "</div>" + h; vis.unshift(cov); }
   $("main").innerHTML = h || "<p class='hint'>" + (!D.photos.length ? (window.DATA
     ? L("Keine Bilder gefunden. Prüfe PHOTOS und START und starte process.py, arc.py und build.py noch einmal (siehe README).", "No photos found. Check PHOTOS and START, then run process.py, arc.py and build.py again (see README).")
     : L("Noch keine Daten. Starte zuerst process.py, arc.py und build.py (siehe README) und lade die Seite dann neu.", "No data yet. Run process.py, arc.py and build.py first (see README), then reload this page."))
     : L("Keine Bilder für diesen Filter.", "No photos for this filter.")) + "</p>";
   if (F.fin && door.size) document.querySelectorAll("#main .t.fin").forEach(el => { el.draggable = true; el.title += L(" · Auf ein anderes Türchen ziehen, um die Nummern zu tauschen", " · Drag onto another door to swap the numbers"); });
-  $("first").hidden = fin.size > 0 || !D.photos.length;
+  $("first").hidden = fin.size > 0 || !D.photos.length || isWall();
   markGc();
   showTileStep(); fitTiles();
   head();
@@ -75,20 +83,24 @@ function fillMore() {
 }
 function head() {
   calcDoors();
-  document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
+  if (isWall()) document.querySelectorAll(".t .door").forEach(el => { const p = P[+el.parentNode.dataset.i], at = wallWhere(p.f); el.textContent = at ? pageShort(at.m) : "+"; el.classList.remove("pin"); el.classList.add("cal"); el.classList.toggle("off", !at); el.parentNode.classList.toggle("fin", !!at); });
+  else document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
-  $("nAll").textContent = viewAll ? vis.length : ""; $("nPre").textContent = sel.size; $("nFin").textContent = n + "/" + MAX + (n > MAX ? L(" · " + (n - MAX) + " zu viel", " · " + (n - MAX) + " too many") : "") + (cover ? L(" +Titel", " +cover") : ""); $("nFin").className = n > MAX ? "over" : "";
+  $("h1").textContent = isWall() ? L("Wandkalender ", "Wall calendar ") + WALL_YEAR : L("Adventkalender", "Advent calendar"); $("sProj").value = ACTIVE;
+  $("bFin").firstElementChild.textContent = isWall() ? L("Seiten", "Pages") : L("Türchen", "Doors"); $("bNoAdv").hidden = $("bOnlyAdv").hidden = !isWall();
+  $("nAll").textContent = viewAll ? vis.length : ""; $("nPre").textContent = sel.size; if (isWall()) { const w = wp(), np = w ? w.pages.reduce((a, pg) => a + pg.slots.slice(0, pg.n).filter(Boolean).length, 0) : 0, nt = w ? w.pages.reduce((a, pg) => a + pg.n, 0) : 0; $("nFin").textContent = np + "/" + nt; } else $("nFin").textContent = n + "/" + MAX + (n > MAX ? L(" · " + (n - MAX) + " zu viel", " · " + (n - MAX) + " too many") : "") + (cover ? L(" +Titel", " +cover") : ""); $("nFin").className = n > MAX ? "over" : "";
   $("bAll").className = viewAll ? "on" : ""; $("bFin").title = L("Nur die " + MAX + " Türchen und das Titelbild zeigen. Titelbild: " + (cover ? "gewählt" : "fehlt noch"), "Show only the " + MAX + " doors and the cover. Cover: " + (cover ? "chosen" : "missing"));
   const per = {}, pre = {}; fin.forEach(f => { const k = ym(byName.get(f)); per[k] = (per[k] || 0) + 1; }); sel.forEach(f => { const k = ym(byName.get(f)); pre[k] = (pre[k] || 0) + 1; });
+  const wpg = isWall() ? wp() : null, wpUsed = m => wpg.pages[m].slots.slice(0, wpg.pages[m].n).filter(Boolean).length;
   $("months").innerHTML = '<button class="mo' + (F.month === "" ? " on" : "") + '" data-m="">' + L("Alle<small>Monate</small>", "All<small>months</small>") + '</button>' +
-    months.map(k => '<button class="mo' + (F.month === k ? " on" : "") + '" data-m="' + k + '" title="' + (per[k] || 0) + L(" Türchen, ", " doors, ") + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '"><b class="' + ((per[k] || 0) >= 2 ? "full" : "") + '"><i class="dr"></i>' + (per[k] || 0) + '</b><span class="st">★ ' + (pre[k] || 0) + "</span><small>" + moName(k) + "</small></button>").join("");
+    months.map(k => '<button class="mo' + (F.month === k ? " on" : "") + '" data-m="' + k + '" title="' + (wpg ? wpUsed(+k.slice(5)) + L(" von ", " of ") + wpg.pages[+k.slice(5)].n + L(" Fotos auf ", " photos on ") + pageName(+k.slice(5)) + ", " : (per[k] || 0) + L(" Türchen, ", " doors, ")) + (pre[k] || 0) + L(" in der Vorauswahl", " on the shortlist") + '">' + (wpg ? '<b class="' + (wpUsed(+k.slice(5)) >= wpg.pages[+k.slice(5)].n ? "full" : "") + '"><i class="cal"></i>' + wpUsed(+k.slice(5)) + "/" + wpg.pages[+k.slice(5)].n + "</b>" : '<b class="' + ((per[k] || 0) >= 2 ? "full" : "") + '"><i class="dr"></i>' + (per[k] || 0) + '</b>') + '<span class="st">★ ' + (pre[k] || 0) + "</span><small>" + moName(k) + "</small></button>").join("");
   setRow("persons", D.persons.length ? '<span class="hint">' + L("Personen:", "People:") + '</span>' + '<button class="chip nope' + (F.nope ? " on" : "") + '" data-nope="1" title="' + L("Nur Bilder, auf denen kein Gesicht erkannt wurde", "Only photos where no face was found") + '"><span>' + L("Ohne Gesichter", "No faces") + "</span><i>" + P.filter(p => !hasFace(p) && (F.out || sel.has(p.f) || !isOut(p))).length + "</i></button>" + EP.filter(q => !S.hide.includes(q.id)).map(q => '<button class="chip' + (F.person === String(q.id) ? " on" : "") + '" data-p="' + q.id + '"><img src="faces/p' + q.id + '_0.jpg" alt=""><span>' + esc(pname(q.id)) + "</span><i>" + q.c + "</i></button>").join("") : "");
   $("pvBtn").parentNode.hidden = !D.persons.length;
   const shown = EPL.filter(e => !e.other);
   setRow("places", EPL.length > 1 ? '<span class="hint">' + L("Orte:", "Places:") + '</span>' + shown.map(e => '<button class="chip' + (F.place === String(e.id) ? " on" : "") + '" data-o="' + e.id + '">' + (e.best ? '<img loading="lazy" src="' + url("thumbs", e.best) + '" alt="">' : "") + "<span>" + esc(plabel(e.id)) + "</span><i>" + e.c + "</i></button>").join("") +
     (OTHER.length ? '<button class="chip nope' + (F.place === "x" ? " on" : "") + '" data-o="x" title="' + OTHER.length + L(" Orte mit weniger als ", " places with fewer than ") + OTHER_MIN + L(" Bildern", " photos") + '"><span>' + L("Sonstige", "Other") + "</span><i>" + OTHER.reduce((a, e) => a + e.c, 0) + "</i></button>" : "") : "");
   $("plBtn").parentNode.hidden = EPL.length < 2;
-  document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
+  document.querySelectorAll("[data-hs]").forEach(el => { const c = per[el.dataset.hs] || 0, v = pre[el.dataset.hs] || 0; if (wpg) { const m = +el.dataset.hs.slice(5); el.textContent = v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + wpUsed(m) + L(" von ", " of ") + wpg.pages[m].n + L(" auf der Seite", " on the page"); } else el.textContent = v || c ? v + L(" ★ Vorauswahl · ", " ★ shortlist · ") + nDoors(c) : ""; });
   const act = [];
   if (F.place !== "") act.push(["place", L("Ort: ", "Place: ") + plabel(F.place === "x" ? "x" : +F.place)]);
   if (F.ori) act.push(["ori", F.ori === "q" ? L("Querformat", "Landscape") : L("Hochformat", "Portrait")]);
@@ -100,8 +112,11 @@ function head() {
   if (F.out) act.push(["out", L("mit Aussortierten", "with sorted-out photos")]);
   if (F.rej) act.push(["rej", L("mit Abgelehnten", "with rejected")]);
   if (F.sort === "s") act.push(["sort", L("nach Qualität", "by quality")]);
+  if (F.sort === "r") act.push(["sort", L("empfohlen", "recommended")]);
+  if (F.noadv) act.push(["noadv", L("nicht im Adventkalender", "not in the Advent calendar")]);
+  if (F.onlyadv) act.push(["onlyadv", L("nur Adventkalender", "Advent calendar only")]);
   $("active").innerHTML = act.map(a => '<button class="af" data-af="' + a[0] + '" title="' + L("Filter entfernen", "Remove filter") + '">' + esc(a[1]) + " ✕</button>").join("");
-  const nf = act.filter(a => ["place", "ori", "src", "look", "unseen", "nope"].includes(a[0])).length;
+  const nf = act.filter(a => ["place", "ori", "src", "look", "unseen", "nope", "noadv", "onlyadv"].includes(a[0])).length;
   $("bFilter").textContent = "Filter" + (nf ? " (" + nf + ")" : "") + " ▾"; $("bFilter").className = nf ? "on" : "";
   $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src; $("sSort").value = F.sort;
   const cand = P.filter(p => !isOut(p)).length;
@@ -111,31 +126,33 @@ function head() {
     (seen.size ? '<u data-resetseen="1">' + L("(zurücksetzen)", "(reset)") + "</u>" : "");
   $("stat").title = sx + L(" · Antippen zeigt alles", " · tap to show all");
   writeHash();
-  $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
+  $("bNoAdv").className = F.noadv ? "on" : ""; $("bOnlyAdv").className = F.onlyadv ? "on" : ""; $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
+  if (isWall()) { $("nFin").className = ""; $("bFin").title = L("Die Seiten des Wandkalenders zeigen", "Show the pages of the wall calendar"); }
 }
 function refreshTiles(p) {
   document.querySelectorAll('.t[data-i="' + p.i + '"]').forEach(el => {
-    el.classList.toggle("sel", sel.has(p.f)); el.classList.toggle("fin", fin.has(p.f)); el.classList.toggle("rej", rej.has(p.f));
+    el.classList.toggle("sel", sel.has(p.f)); el.classList.toggle("fin", isWall() ? !!wallWhere(p.f) : fin.has(p.f)); el.classList.toggle("rej", rej.has(p.f));
     const s = el.querySelector(".star"); if (s) s.textContent = "★";
   });
 }
 function changed(p) { save(); calcDoors(); if (F.fin && !cur) render(); else refreshTiles(p); head(); if (cur) lbInfo(); if (!$("ex").hidden) openEx(); }
 function lostRole(p) { const t = [fin.has(p.f) ? L("aus den Türchen", "from the doors") : "", cover === p.f ? L("als Titelbild", "from the cover") : ""].filter(Boolean); if (t.length) toast(L("Auch ", "Also removed ") + t.join(L(" und ", " and ")) + L(" entfernt.", ".")); }
-function toggleSel(p) { if (sel.has(p.f)) { lostRole(p); sel.delete(p.f); fin.delete(p.f); delete S.pin[p.f]; if (cover === p.f) cover = ""; } else { sel.add(p.f); rej.delete(p.f); } changed(p); }
+function toggleSel(p) { if (sel.has(p.f)) { if (adventGuard(p)) return; lostRole(p); sel.delete(p.f); fin.delete(p.f); delete S.pin[p.f]; if (cover === p.f) cover = ""; } else { sel.add(p.f); rej.delete(p.f); } changed(p); }
 function toggleFin(p) {
+  if (isWall()) { wallToggle(p); return; }
   if (fin.has(p.f)) { fin.delete(p.f); delete S.pin[p.f]; }
   else { fin.add(p.f); sel.add(p.f); rej.delete(p.f); if (fin.size === MAX + 1) toast(L("Mehr als " + MAX + " im Finale. Das geht, die Türchennummern kommen, sobald du wieder auf " + MAX + " gekürzt hast.", "More than " + MAX + " in the final round. That is fine; the door numbers return once you are back at " + MAX + ".")); }
   changed(p);
 }
-function toggleCover(p) { if (cover === p.f) cover = ""; else { if (cover) toast(L("Das bisherige Titelbild ist ersetzt.", "The previous cover is replaced.")); cover = p.f; sel.add(p.f); rej.delete(p.f); } changed(p); if (cur) lbStrip(); else render(); }
-function toggleRej(p) { if (rej.has(p.f)) rej.delete(p.f); else { lostRole(p); rej.add(p.f); sel.delete(p.f); fin.delete(p.f); delete S.pin[p.f]; if (cover === p.f) cover = ""; } changed(p); }
+function toggleCover(p) { if (isWall()) { wallToggle(p, 0); return; } if (cover === p.f) cover = ""; else { if (cover) toast(L("Das bisherige Titelbild ist ersetzt.", "The previous cover is replaced.")); cover = p.f; sel.add(p.f); rej.delete(p.f); } changed(p); if (cur) lbStrip(); else render(); }
+function toggleRej(p) { if (rej.has(p.f)) rej.delete(p.f); else { if (adventGuard(p)) return; lostRole(p); rej.add(p.f); sel.delete(p.f); fin.delete(p.f); delete S.pin[p.f]; if (cover === p.f) cover = ""; } changed(p); }
 
 /* ---------- Position merken (URL-Anker): Filter, Scroll-Stelle und offenes Bild überleben ein Neuladen ---------- */
 let anchor = "", scrollTimer = 0;
 function writeHash() {
   const q = new URLSearchParams();
   if (F.month) q.set("m", F.month); if (F.place !== "") q.set("o", F.place); if (F.person !== "") q.set("p", F.person);
-  ["out", "only", "rej", "look", "unseen", "nope", "fin"].forEach(k => { if (F[k]) q.set(k, "1"); });
+  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv", "onlyadv"].forEach(k => { if (F[k]) q.set(k, "1"); });
   if (F.ori) q.set("f", F.ori);
   if (F.src) q.set("q", F.src);
   if (F.sort !== "t") q.set("s", F.sort);
@@ -147,7 +164,7 @@ function writeHash() {
 function readHash() {
   const q = new URLSearchParams((location.hash || "").slice(1));
   F.month = q.get("m") || ""; F.place = q.get("o") || ""; F.person = q.get("p") || "";
-  ["out", "only", "rej", "look", "unseen", "nope", "fin"].forEach(k => F[k] = q.get(k) === "1"); F.ori = ["q", "h"].includes(q.get("f")) ? q.get("f") : ""; F.sort = q.get("s") === "s" ? "s" : "t";
+  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv", "onlyadv"].forEach(k => F[k] = q.get(k) === "1"); if (F.noadv && F.onlyadv) F.noadv = false; F.ori = ["q", "h"].includes(q.get("f")) ? q.get("f") : ""; F.sort = ["s", "r"].includes(q.get("s")) ? q.get("s") : "t";
   F.src = q.get("q") || ""; if (F.src && F.src !== "wa" && F.src !== "s:" && !EXTRA.includes(F.src.slice(2))) F.src = "";
   if (F.month && !months.includes(F.month)) F.month = "";
   if (F.place !== "" && F.place !== "x" && !D.places[+F.place]) F.place = "";

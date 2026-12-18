@@ -15,6 +15,64 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Export for the wall calendar: the command writes one folder per page with each photo cut to its frame and crop,
+  the whole photos in `originals/`, and `pages.json` with frames in millimetres, crops and dpi. The dialog says which
+  frames are still empty, which photos don't fit their layout and which have too few dpi.
+- Advent photos are back in the wall calendar's page editor: they stand sorted in with the others and carry their
+  Advent badge, but are never suggested in a frame on their own. The gallery has a new filter "Advent only" next to
+  "Not in Advent". The page editor's list has its own switch "Advent: all / hide / only".
+- Choosing a filled frame in the page editor marks its photo in the list on the right ("✓ in the frame") and
+  scrolls to it. Arrow keys go on from there; Enter or a click on that same photo changes nothing.
+- Flip through the finished wall calendar in full screen: "Flip through" in the page editor or the overview shows
+  one page at a time with only the placed photos and their crops. Arrow keys, Page Up/Down or a swipe turn pages,
+  Esc goes back.
+- Only one tab edits at a time. When another tab saves, an older tab covers itself and stops saving, so it can
+  never overwrite newer picks. It offers "Continue here" (loads the latest state) or, on purpose only, "Keep this
+  state".
+- A wall calendar next to the Advent calendar: choose the project at the top. Both share the shortlist, rejected and
+  seen photos. The Pages tab shows a cover page and 12 months, each with a layout of 1 to 4 photos, and suggests photos
+  from the shortlist of the same month. A click or F puts a photo on a page, T on the cover page; places swap by drag.
+  Photos in the Advent calendar are never suggested for a page. In the gallery they carry a badge ("Advent 7"), a
+  filter hides them, and you can still put one on a page by hand. The Advent calendar can't change
+  from the wall view. Exporting the pages comes later.
+- Wall calendar pages are A4 portrait with room for the calendar grid at the bottom. Each month offers nine layouts of 1
+  to 4 photos (portrait, landscape, staggered, one large and three small); the cover has two more of its own. Suggestions favour photos that match the shape of the next free frame and push photos that would print
+  poorly to the back.
+- A page editor for the wall calendar. The Pages tab shows one page large and, next to it, the shortlist for the chosen
+  frame, sorted by fit and with the part the frame would show. Empty frames are filled with the best free suggestion
+  (pale until you take it): accept the whole page, take one, or pick another photo. Arrow keys walk the photos, Enter
+  puts the marked one into the frame (a placed photo only after you moved the mark), F in the large view too, 1 to 4 choose a frame, Page Up / Page Down or [ ] switch pages, Esc shows all 13
+  pages. Drag a photo onto a frame, or a frame onto another to swap them. "Vary layouts" gives empty pages layouts that
+  fit the portrait and landscape photos of their month, never the same one twice in a row.
+- Faces in the frame: `build.py` writes the area of all clear faces into `data.js` (run it again, no need for
+  `process.py`). A wide group photo whose faces don't all fit a narrow frame, such as the tall cover, comes after every photo
+  whose faces fit and shows "✂ faces"; a placed photo starts with its faces in the middle of the frame.
+- Rules for the wall calendar suggestions. "Rules" in the page editor opens them in an overlay, each with a switch and a weight: children
+  about equally often on a page, parents about equally often in the whole calendar, not the same scene twice on a page
+  (same burst or within 30 minutes), photos from the page's month first, shape that fits the frame, enough resolution
+  for print, all faces in the frame. Your settings stay in the browser and "Defaults" brings back the values from
+  `app/rules.js`, where the rules and their defaults live. Roles (child, parent) are set per person in the People dialog
+  and stay in the browser too. The tooltip of each suggestion lists the rules that moved it.
+- Empty wall calendar pages get varied layouts by themselves (a rule you can switch off): never the same layout as the
+  page before or after, fitting the portrait and landscape photos of the month. A layout you choose yourself stays.
+- When a month's shortlist is thin, the page editor also offers up to 12 well-rated photos without a star (sharp, with
+  faces): always below the starred ones, behind a line and marked "☆ no star". An empty frame gets one only when no
+  starred photo is left; putting one on a page stars it. A rule switches this off.
+- Person names, roles, merges and hidden people survive a new `build.py` run with more photos. The page keeps a few
+  sample photos per named, merged, hidden or role-holding person in the browser and finds each person again in the new groups; a note says how many
+  were carried over. Open the page once with this version before you add photos, so the samples are saved.
+- When the photos hold the same month in more than one year (December 2025 and December 2026), the older ones show
+  their year on the tile, on the suggestions and in the page frames.
+- Suggestions freeze as soon as a page has one photo: the other frames keep their suggestions, also after a reload or a
+  change of rules (stored with the page as `sug`). "Suggest again" or a new layout recomputes them.
+- The page editor's header has two rows, so the arrows keep their place whatever the month's name.
+- Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
+  the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
+  prints just enough an orange bar.
+- The pipeline records the pixel size of the original photo, not of the shrunk copy it analyses. For photos read by
+  an older version, `python process.py --sizes` updates only the sizes (fast, no faces, person names stay), then run
+  `python build.py`.
+- Sort "Recommended": main people and faces first, bursts a little forward, blurry photos last.
 - In the large view you can drag the crop frame to the part of the photo you want, and double-click it to centre it
   again. The position is saved per photo, separately for the door and the cover. The export still writes whole photos
   and lists every crop in `calendar-photos/crops.json`, which the recipe uses to fill the project file.
@@ -47,6 +105,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Fixed
 
+- The export command on Mac and Linux puts photo names in single quotes, so a name with `!` no longer stops it in
+  Terminal.
 - Your picks are no longer lost when the page opens with photos from another folder or another first day. Stars,
   doors, the cover, door numbers and crops of photos that are not in the current `data.js` stay saved and come back
   when you load that set again. The same holds when you load a selection file. A note tells you once how many picks are

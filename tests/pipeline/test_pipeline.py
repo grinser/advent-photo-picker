@@ -72,3 +72,13 @@ def test_page_shows_the_pipeline_output(built, page):
     picker.open()
     assert page.evaluate("() => P.length") == len(data["photos"])
     assert not picker.problems, picker.problems
+
+
+def test_face_area_is_a_fraction_of_the_photo(built):
+    _, data = built
+    for p in data["photos"]:
+        if "fb" in p:
+            x0, y0, x1, y1 = p["fb"]
+            assert 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1
+        else:
+            assert p["nf"] == 0
