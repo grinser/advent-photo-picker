@@ -194,6 +194,7 @@ def test_page_editor_lists_pages_and_folds_away(picker):
     assert page.locator("#months [data-wpgs]").count() == 13
     assert page.locator('#months [data-wpgs="5"].on').count() == 1
     assert not page.locator("#persons").is_visible() and not page.locator("#plsec").is_visible()
+    assert not page.locator("#bFilter").is_visible() and page.locator("#bGear").is_visible()  # no filters here, settings stay
     page.click('#months [data-wpgs="7"]')
     assert page.evaluate("() => WE.m") == 7
     width = page.evaluate("() => document.getElementById('col').getBoundingClientRect().width")
