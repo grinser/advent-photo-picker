@@ -223,7 +223,9 @@ header{display:grid;gap:8px;padding:10px 16px}
 #persons:empty+.rowact+#active{margin-left:auto}
 #wrap{display:grid;grid-template-columns:220px minmax(0,1fr)}
 #col{min-width:0}
-#side{position:sticky;top:var(--hdh,0px);align-self:start;height:calc(100vh - var(--hdh,0px) - 36px);box-sizing:border-box;overflow:auto;border-right:1px solid var(--ln);padding:12px 10px 20px;background:rgba(0,0,0,.14);scrollbar-width:thin}
+#side{position:sticky;top:var(--hdh,0px);align-self:start;height:calc(100vh - var(--hdh,0px) - 36px);box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;border-right:1px solid var(--ln);padding:12px 10px 0;background:rgba(0,0,0,.14);scrollbar-width:thin}
+/* „Auswahl“ bleibt oben stehen, nur die Liste darunter (Monate, Orte) scrollt */
+#sscroll{flex:1;min-height:0;overflow:auto;margin:8px -10px 0;padding:0 10px 20px;border-top:1px solid var(--ln);scrollbar-width:thin}
 #side h2{margin:14px 8px 4px;padding:0;border:0;font-size:11px;font-weight:600;color:var(--mu);display:flex;align-items:center;font-family:inherit;letter-spacing:0} body.festive #side h2::before{content:none}
 #side>h2:first-child{margin-top:0}
 #side h2 button{margin-left:auto;padding:0 6px;height:22px;border:0;background:transparent;color:var(--mu)}
@@ -262,7 +264,8 @@ header{display:grid;gap:8px;padding:10px 16px}
   #bEx,#side h2,#plsec{display:none}
   #persons .lab,#persons .chip i,#frow .rowact{display:none}
   #wrap{display:block}
-  #side{position:static;max-height:none;height:auto;overflow:visible;border:0;background:none;padding:0}
+  #sscroll{display:contents}
+  #side{position:static;max-height:none;height:auto;display:block;overflow:visible;border:0;background:none;padding:0}
   #months{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 2px;scrollbar-width:none}
   #months .mo{flex:none;width:auto;min-width:88px;border:1px solid var(--ln)}
   #side .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);background:var(--pn);border-top:1px solid var(--ln);padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
