@@ -15,6 +15,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Export for the wall calendar: the command writes one folder per page with each photo cut to its frame and crop,
+  the whole photos in `originals/`, and `pages.json` with frames in millimetres, crops and dpi. The dialog says which
+  frames are still empty, which photos don't fit their layout and which have too few dpi.
 - Advent photos are back in the wall calendar's page editor: they stand sorted in with the others and carry their
   Advent badge, but are never suggested in a frame on their own. The gallery has a new filter "Advent only" next to
   "Not in Advent". The page editor's list has its own switch "Advent: all / hide / only".

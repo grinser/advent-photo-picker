@@ -33,6 +33,15 @@ Tell me what you could not work out from the two files. I'll check and adjust th
 in the software before I order.
 ```
 
+## Wall calendar
+
+The same steps work for a wall calendar. Save the empty calendar once, then a copy with one photo on a month page. The
+export writes `calendar-photos/wall-<year>/pages.json`: for each page the frames as `mm` (left, top, width, height on
+the page), the whole photo in `originals/` and its `crop` (left, top, width and height as fractions of the photo). Tell
+the agent to place the frames as listed there, because the picker's layouts are its own and differ from the
+software's templates. The folders `01_january` and so on hold the same photos already cut, in case you would rather
+drag them in by hand.
+
 ## What to watch
 
 - **Crops.** The software may add its own margin around a door. Compare a door filled by the script with one you
