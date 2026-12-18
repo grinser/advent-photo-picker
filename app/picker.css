@@ -331,6 +331,9 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 .wr input[type=range]{width:100%;accent-color:var(--ac)} .wr output{text-align:right;font-variant-numeric:tabular-nums}
 .wr .wrmin,.wr small{grid-column:1/-1;padding-left:26px} .wrmin input{width:4.5em}
 .wracts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.wsep{grid-column:1/-1;margin:8px 0 0;padding-top:10px;border-top:1px dashed var(--ln);color:var(--mu);font-size:13px}
+.wc.ex:not(.cur){border:3px dashed rgba(255,255,255,.35)}
+.wc .nost{position:absolute;right:6px;top:6px;background:rgba(20,20,20,.78);color:#fff;font-size:11px;padding:2px 7px;border-radius:999px}
 .wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,170px),1fr));gap:10px;align-items:start}
 .wc{position:relative;padding:0;border:3px solid transparent;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;container-type:inline-size}
 .wc img{width:100%;height:100%;object-fit:cover;display:block}
