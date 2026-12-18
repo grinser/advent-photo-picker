@@ -323,3 +323,18 @@ def test_rules_overlay_closes_with_esc_the_x_and_a_click_beside_it(picker):
     before = slots(picker, 4)
     picker.page.locator(".sheet.big .fr").nth(1).click()         # a click beside it only closes it
     assert rules.count() == 0 and slots(picker, 4) == before
+
+
+def test_empty_pages_get_varied_layouts_by_themselves(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    lays = [p["lay"] for p in pages(picker)[1:]]
+    assert all(a != b for a, b in zip(lays, lays[1:]))              # never the same layout twice in a row
+    picker.page.select_option('select[data-lay="4"]', lays[4])      # by hand: page 4 gets page 5's layout
+    p = pages(picker)
+    assert p[4]["lay"] == lays[4] and p[4]["lh"] is True             # a layout chosen by hand stays
+    assert p[5]["lay"] != lays[4] and p[3]["lay"] != lays[4]         # the empty neighbours move away from it
+    picker.page.evaluate("() => { S.rules = {layouts: {an: false}}; save(); }")
+    go_page(picker, 3)
+    picker.page.select_option('select[data-lay="3"]', p[4]["lay"])
+    assert pages(picker)[3]["lay"] == pages(picker)[4]["lay"]       # rule off: nothing moves

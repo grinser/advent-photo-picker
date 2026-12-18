@@ -149,7 +149,8 @@ def test_month_headers_count_the_page_not_doors(picker):
 def test_a4_layouts_frames_and_print_quality(picker):
     to_wall(picker)
     # an old entry without a layout id gets one that matches its photo count
-    picker.page.evaluate("() => { const w = V2.projects[WID]; w.pages[5] = {m: 5, n: 3, slots: [null, null, null, null]}; wallOk = false; save(); }")
+    # (the rule that varies empty pages' layouts is off here, so the repaired value is what the page shows)
+    picker.page.evaluate("() => { S.rules = {layouts: {an: false}}; const w = V2.projects[WID]; w.pages[5] = {m: 5, n: 3, slots: [null, null, null, null]}; wallOk = false; save(); }")
     picker.page.click("#bFin")
     assert picker.page.evaluate("() => wp().pages[5].lay") == "m3"
     go_page(picker, 4)
@@ -189,7 +190,7 @@ def test_old_and_broken_layout_entries_are_repaired_without_losing_photos(picker
       w.pages[0] = {m: 0, n: 3, slots: [{f: f[0]}, {f: f[1]}, {f: f[2]}, null]};
       w.pages[6] = {m: 6, n: 4, lay: "constructor", slots: [null, null, null, null]};
       w.pages[7] = {m: 7, n: 1, lay: "c2", slots: [null, null, null, null]};
-      wallOk = false; save(); }""", f)
+      S.rules = {layouts: {an: false}}; wallOk = false; save(); }""", f)
     picker.page.click("#bFin")
     got = picker.page.evaluate("() => wp().pages.map(p => p.lay)")
     assert got[0] == "m3" and got[6] == "m4" and got[7] == "m1"
