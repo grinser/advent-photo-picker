@@ -360,3 +360,14 @@ def test_well_rated_photos_without_a_star_come_after_the_starred_ones(picker):
     assert "ohne Stern" in picker.page.locator('.sheet.big .fr[data-k="1"] .gl').inner_text()
     picker.page.evaluate("() => { S.rules = {ohne_stern: {an: false}}; wFresh(); render(); }")
     assert picker.page.locator("#main .wc.ex").count() == 0 and picker.page.locator("#main .wsep").count() == 0
+
+
+def test_other_suggestions_on_the_page_stay_when_a_photo_is_placed(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    r = picker.page.evaluate("""() => { const w = wp(), pg = w.pages[4], g = ghostsOf(w, pg).slice(0, pg.n);
+      const p = vis.find(x => !g.includes(x.f) && !g.some(f => sameScene(x, byName.get(f), 30)));
+      wallPut(p, 4, 0); render(); return {before: g, after: ghostsOf(w, pg).slice(0, pg.n)}; }""")
+    assert r["after"][1:] == r["before"][1:] and r["after"][0] is None     # the rest stays as it was
+    picker.page.evaluate("() => wallRemove(4, 0)")
+    assert picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4]).slice(1, wp().pages[4].n)") == r["before"][1:]

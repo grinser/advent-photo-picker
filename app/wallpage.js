@@ -144,7 +144,9 @@ function wallPut(p, m, k) {
   const old = pg.slots[k] && pg.slots[k].f !== p.f && byName.get(pg.slots[k].f);
   pg.slots[k] = newSlot(p, LAYOUTS[pg.lay].r[k]); sel.add(p.f); rej.delete(p.f);
   Object.keys(WE.ghost).forEach(x => WE.ghost[x].forEach((f, j) => { if (f === p.f) WE.ghost[x][j] = null; }));
-  delete WE.ghost[m]; if (at) delete WE.ghost[at.m];  /* die Seite hat sich geändert: übrige Vorschläge neu bewerten (Szene, Kinder) */
+  /* Die anderen Vorschläge der Seite bleiben stehen (Reinhard: stabil). Nur einer aus derselben Szene wie das gelegte Foto
+     wird ersetzt, sonst landen beim Übernehmen zwei fast gleiche Fotos auf der Seite. */
+  { const q = ruleIf("eine_szene"), g = WE.ghost[m]; if (q && g) g.forEach((f, j) => { const o = f && byName.get(f); if (o && sameScene(p, o, ruleMin(q))) g[j] = null; }); }
   if (at && at.m !== m) toast(L("Von " + pageName(at.m) + " hierher verschoben.", "Moved here from " + pageName(at.m) + "."));
   else if (fin.has(p.f) || cover === p.f) toast(L("Hinweis: Dieses Foto ist auch im Adventkalender.", "Note: this photo is also in the Advent calendar."));
   else if (old) toast(L("Foto im Rahmen " + (k + 1) + " ersetzt.", "Photo in frame " + (k + 1) + " replaced."));
