@@ -105,6 +105,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Fixed
 
+- The export command on Mac and Linux puts photo names in single quotes, so a name with `!` no longer stops it in
+  Terminal.
 - Your picks are no longer lost when the page opens with photos from another folder or another first day. Stars,
   doors, the cover, door numbers and crops of photos that are not in the current `data.js` stay saved and come back
   when you load that set again. The same holds when you load a selection file. A note tells you once how many picks are
