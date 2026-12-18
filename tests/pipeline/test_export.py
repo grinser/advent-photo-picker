@@ -139,7 +139,7 @@ def test_wall_export_replaces_its_earlier_export_only(setup):
     assert wall(code, env, "--slot=04.2=" + half + "=50,50,1=b.jpg").returncode == 0
     out = os.path.join(code, "calendar-photos")
     assert sorted(os.listdir(out)) == ["01_door.jpg", "crops.json", "wall-2027"]
-    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "originals", "pages.json", "my-project.file"]
+    assert sorted(os.listdir(os.path.join(out, "wall-2027"))) == ["04_april", "my-project.file", "originals", "pages.json"]
 
 
 def test_wall_export_keeps_the_earlier_export_when_a_photo_fails(setup):
