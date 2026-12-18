@@ -41,6 +41,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
   and stay in the browser too. The tooltip of each suggestion lists the rules that moved it.
 - Empty wall calendar pages get varied layouts by themselves (a rule you can switch off): never the same layout as the
   page before or after, fitting the portrait and landscape photos of the month. A layout you choose yourself stays.
+- When a month's shortlist is thin, the page editor also offers up to 12 well-rated photos without a star (sharp, with
+  faces): always below the starred ones, behind a line and marked "☆ no star". An empty frame gets one only when no
+  starred photo is left; putting one on a page stars it. A rule switches this off.
 - The page editor's header has two rows, so the arrows keep their place whatever the month's name.
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that

@@ -109,13 +109,20 @@ $("main").addEventListener("change", e => {
 });
 /* Kandidaten für einen Rahmen: freie Fotos der Vorauswahl (ohne Advent), Monat ±1; passende Form vor, Nachbarmonat und
    zu kleine Auflösung nach hinten, sonst die empfohlene Reihenfolge */
+/* Fotos ohne Stern, die trotzdem gut sind (Regel „ohne_stern“): scharf, mit Gesicht, nicht abgelehnt, nicht aussortiert */
+const NOSTAR_MAX = 12, NOSTAR_MIN = 1.5;
+const extraOk = p => !!ruleIf("ohne_stern") && !sel.has(p.f) && !rej.has(p.f) && !isOut(p) && hasFace(p) && p.s >= SHARP_MIN && rankScore(p) >= NOSTAR_MIN;
+let NOSTAR = new Set();  /* welche Kandidaten der zuletzt berechneten Liste keinen Stern haben */
 function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
-  const c = ruleCtx(w, pg, k), out = [...sel].map(f => byName.get(f)).filter(p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0))
-    .map(p => [p, wScore(p, pg, r, c)]).sort((a, b) => a[1].last - b[1].last || b[1].s - a[1].s || a[0].t - b[0].t);
-  WHY = new Map(out.map(a => [a[0].f, a[1]]));
-  return out.map(a => a[0]);
+  const fits = p => p && !used.has(p.f) && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0);
+  const c = ruleCtx(w, pg, k), rank = ps => ps.map(p => [p, wScore(p, pg, r, c)]).sort((a, b) => a[1].last - b[1].last || b[1].s - a[1].s || a[0].t - b[0].t);
+  const out = rank([...sel].map(f => byName.get(f)).filter(fits));
+  /* danach, nie davor: die besten Fotos ohne Stern, ohne solche, deren Gesichter nicht passen */
+  const ex = ruleIf("ohne_stern") ? rank(P.filter(p => fits(p) && extraOk(p))).filter(a => !a[1].last).slice(0, NOSTAR_MAX) : [];
+  WHY = new Map(out.concat(ex).map(a => [a[0].f, a[1]])); NOSTAR = new Set(ex.map(a => a[0].f));
+  return out.concat(ex).map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
 function ghostsOf(w, pg) {
@@ -123,7 +130,7 @@ function ghostsOf(w, pg) {
   const others = []; Object.keys(WE.ghost).forEach(m => { if (+m !== pg.m) WE.ghost[m].forEach(f => f && others.push(f)); });
   for (let k = 0; k < WALL_MAX; k++) {
     if (k >= pg.n || pg.slots[k]) { g[k] = null; continue; }
-    const f = g[k]; if (f && sel.has(f) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k) continue;
+    const f = g[k]; if (f && (sel.has(f) || extraOk(byName.get(f))) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k) continue;
     const c = wCands(w, pg, k, others.concat(g.filter(Boolean)))[0]; g[k] = c ? c.f : null;
   }
   return g;
@@ -206,7 +213,7 @@ function frameHtml(w, pg, k, g) {
   if (s && !p) h += '<span class="gtxt">' + L("nicht in diesem Fotostand", "not in this photo set") + "</span>";
   if (p) h += '<img src="' + url("prev", p) + '" alt=""' + imgStyle(s || facePos(p, r)) + ">";
   if (p && s) { h += qualHtml(p, r, s); const a = advLabel(p); if (a) h += '<span class="adv">' + esc(a) + "</span>"; }
-  if (p && !s) h += '<span class="gl">' + L("Vorschlag", "Suggestion") + "</span>";
+  if (p && !s) h += '<span class="gl">' + L("Vorschlag", "Suggestion") + (sel.has(p.f) ? "" : L(" · ☆ ohne Stern", " · ☆ no star")) + "</span>";
   if (!f) h += '<span class="plus">+</span>';
   if (crop) h += '<span class="gr" draggable="true" title="' + L("Ziehen, um mit einem anderen Rahmen zu tauschen", "Drag to swap with another frame") + '">⠿ ' + L("tauschen", "swap") + "</span>";
   if (s && !crop) h += '<button class="x" data-unslot="' + pg.m + ":" + k + '" title="' + L("Von der Seite nehmen", "Remove from the page") + '" aria-label="' + L("Von der Seite nehmen", "Remove from the page") + '">✕</button>';
@@ -231,8 +238,8 @@ function candHtml(p, pg, r, i, ghostF) {
   const nb = nbOf(p, pg.m), d = hasSize(p) ? slotDpi(p, r) : 0, lv = d ? dpiLevel(d) : 2, curI = i === WE.alt && !(pg.slots[WE.k] && !WE.moved);  /* belegter Rahmen: erst nach Pfeiltaste markiert */
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
-  return '<button class="wc' + (curI ? " cur" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
-    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
+  return '<button class="wc' + (curI ? " cur" : "") + (NOSTAR.has(p.f) ? " ex" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (NOSTAR.has(p.f) ? L(" · ohne Stern", " · no star") : "") + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
+    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (NOSTAR.has(p.f) ? '<span class="nost">☆ ' + L("ohne Stern", "no star") + "</span>" : "") + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
   return '<span class="sheet mini">' + LAYOUTS[pg.lay].r.map((r, k) => { const s = pg.slots[k], p = s && byName.get(s.f);
@@ -269,7 +276,7 @@ function renderPages() {
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") +
     '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button>" + (WE.rules ? rulesHtml() : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
-    (list.length ? '<div class="wgrid">' + list.map((p, i) => candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
+    (list.length ? '<div class="wgrid">' + list.map((p, i) => (NOSTAR.has(p.f) && !(i && NOSTAR.has(list[i - 1].f)) ? '<p class="wsep">☆ ' + L("Ohne Stern, aber gut bewertet. Wenn du eines davon auf die Seite legst, bekommt es einen Stern.", "No star, but rated well. Putting one on the page gives it a star.") + "</p>" : "") + candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
   return h;
 }
 const wRender = () => { if (isWall() && F.fin && !cur) render(); };

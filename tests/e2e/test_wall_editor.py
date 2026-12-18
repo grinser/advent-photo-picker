@@ -179,7 +179,7 @@ def test_wide_group_photos_rank_lower_for_narrow_frames_and_sit_on_the_faces(pic
     i1 = picker.page.evaluate("f => vis.findIndex(p => p.f === f)", f)
     assert i1 > i0
     # behind every sharp photo whose faces fit the frame
-    assert picker.page.evaluate("r => vis.findIndex(p => !facesFit(p, r)) > vis.findLastIndex(p => facesFit(p, r) && p.s >= SHARP_MIN)", r)
+    assert picker.page.evaluate("r => { const v = vis.filter(p => sel.has(p.f)); return v.findIndex(p => !facesFit(p, r)) > v.findLastIndex(p => facesFit(p, r) && p.s >= SHARP_MIN); }", r)
     assert picker.page.locator(f'.wc[data-wc="{picker.page.evaluate("f => byName.get(f).i", f)}"] .cut').count() == 1
     # faces on the left edge: the crop starts at the left when the photo is placed
     picker.page.evaluate("f => { byName.get(f).fb = [0.0, 0.3, 0.2, 0.5]; wallPut(byName.get(f), 0, 0); }", f)
@@ -289,7 +289,7 @@ def test_faces_that_do_not_fit_stay_last_whatever_the_weights(picker):
     picker.page.evaluate("r => { const p = vis.find(p => p.w > p.h && facesFit(p, r)); p.fb = [0.05, 0.3, 0.95, 0.6];"
                          " RULES.forEach(q => { if (!q.hart) S.rules[q.id] = {gewicht: q.max}; }); wFresh(); render(); }", r)
     assert picker.page.evaluate("r => vis.some(p => !facesFit(p, r))", r)
-    assert picker.page.evaluate("r => vis.findIndex(p => !facesFit(p, r)) > vis.findLastIndex(p => facesFit(p, r))", r)
+    assert picker.page.evaluate("r => { const v = vis.filter(p => sel.has(p.f)); return v.findIndex(p => !facesFit(p, r)) > v.findLastIndex(p => facesFit(p, r)); }", r)   # among the starred; unstarred ones never include such photos
     picker.page.evaluate("() => { S.rules.gesichter = {an: false}; wFresh(); render(); }")
     assert "nicht alle Gesichter" not in picker.page.eval_on_selector_all("#main .wc", "els => els.map(e => e.title).join(' ')")
 
@@ -338,3 +338,25 @@ def test_empty_pages_get_varied_layouts_by_themselves(picker):
     go_page(picker, 3)
     picker.page.select_option('select[data-lay="3"]', p[4]["lay"])
     assert pages(picker)[3]["lay"] == pages(picker)[4]["lay"]       # rule off: nothing moves
+
+
+def test_well_rated_photos_without_a_star_come_after_the_starred_ones(picker):
+    to_wall(picker)
+    go_page(picker, 4)
+    r = picker.page.evaluate("() => ({stars: vis.map(p => sel.has(p.f)), extra: vis.filter(p => NOSTAR.has(p.f)).map(p => p.f)})")
+    assert r["extra"] and len(r["extra"]) <= 12
+    first = r["stars"].index(False)
+    assert all(r["stars"][:first]) and not any(r["stars"][first:])          # only below, never in between
+    assert picker.page.locator("#main .wsep").count() == 1
+    assert picker.page.locator("#main .wc.ex .nost").count() == len(r["extra"])
+    f = r["extra"][0]
+    picker.page.evaluate("f => wSetK(0)", f)
+    picker.page.locator(f'#main .wc[data-wc="{picker.page.evaluate("f => byName.get(f).i", f)}"]').click()
+    assert slots(picker, 4)[0] == f and picker.page.evaluate("f => sel.has(f)", f)   # on the page: it gets a star
+    # a month whose starred photos are all used: an empty frame gets a suggestion without a star, marked as such
+    picker.page.evaluate("() => { const w = wp(), pg = w.pages[4]; wCands(w, pg, 1).filter(p => sel.has(p.f)).forEach(p => { sel.delete(p.f); }); wFresh(); render(); }")
+    g = picker.page.evaluate("() => ghostsOf(wp(), wp().pages[4])[1]")
+    assert g and not picker.page.evaluate("f => sel.has(f)", g)
+    assert "ohne Stern" in picker.page.locator('.sheet.big .fr[data-k="1"] .gl').inner_text()
+    picker.page.evaluate("() => { S.rules = {ohne_stern: {an: false}}; wFresh(); render(); }")
+    assert picker.page.locator("#main .wc.ex").count() == 0 and picker.page.locator("#main .wsep").count() == 0
