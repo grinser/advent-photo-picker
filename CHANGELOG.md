@@ -44,7 +44,7 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - Faces in the frame: `build.py` writes the area of all clear faces into `data.js` (run it again, no need for
   `process.py`). A wide group photo whose faces don't all fit a narrow frame, such as the tall cover, comes after every photo
   whose faces fit and shows "✂ faces"; a placed photo starts with its faces in the middle of the frame.
-- Rules for the wall calendar suggestions. "Rules" in the page editor lists them, each with a switch and a weight: children
+- Rules for the wall calendar suggestions. "Rules" in the page editor opens them in an overlay, each with a switch and a weight: children
   about equally often on a page, parents about equally often in the whole calendar, not the same scene twice on a page
   (same burst or within 30 minutes), photos from the page's month first, shape that fits the frame, enough resolution
   for print, all faces in the frame. Your settings stay in the browser and "Defaults" brings back the values from

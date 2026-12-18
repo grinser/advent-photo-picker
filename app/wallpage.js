@@ -82,12 +82,16 @@ const num = v => v.toLocaleString(LOC, {maximumFractionDigits: 1, minimumFractio
 const whyTxt = x => !x ? "" : "\n" + L("Grundwert ", "Base ") + num(x.base) + x.why.map(([id, v]) => { const t = RULE(id).warum[v > 0 ? 0 : 1]; return "\n" + (RULE(id).hart ? "" : (v > 0 ? "+" : "−") + num(Math.abs(v)) + " ") + L(t[0], t[1]); }).join("");
 /* nach einer Änderung an Rollen, Regeln oder Personen: alle Vorschläge neu, Markierung wieder auf den Vorschlag */
 function wFresh() { WE.ghost = {}; WE.alt = -1; WE.moved = false; }
+/* Overlay „Regeln“ schließen: Esc oder ein Klick daneben (der Klick wirkt in der Seite dann nicht, wie bei den anderen Menüs) */
+function closeRules() { WE.rules = false; render(); const b = document.querySelector('#main [data-wrules="1"]'); if (b) b.focus(); }
+document.addEventListener("click", e => { if (!WE.rules || e.target.closest(".wrules, [data-wrules], #pv")) return; const inMain = !!e.target.closest("#main"); closeRules(); if (inMain) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener("keydown", e => { if (WE.rules && e.key === "Escape" && $("pv").hidden) { e.stopPropagation(); e.preventDefault(); closeRules(); } }, true);
 /* Feld „Regeln“: je Regel ein Schalter und ein Regler fürs Gewicht; gespeichert im Browser, „Standard“ nimmt die Werte aus app/rules.js */
 function rulesHtml() {
   const has = role => withRole(role).length > 0;
   const roleName = v => { const t = ROLES.find(x => x[0] === v)[1]; return L(t[0], t[1]); };
   const roleHint = q => q.rolle && withRole(q.rolle).length < 2 ? '<small class="hint">' + L("Wirkt erst, wenn mindestens zwei Personen die Rolle „" + roleName(q.rolle) + "“ haben.", "Only takes effect once at least two people have the role “" + roleName(q.rolle) + "”.") + "</small>" : "";
-  return '<div class="wrules" role="group" aria-label="' + L("Regeln für die Vorschläge", "Rules for the suggestions") + '">' + RULES.map(q => {
+  return '<div class="wrules" role="dialog" aria-label="' + L("Regeln für die Vorschläge", "Rules for the suggestions") + '"><div class="wrtop"><b>' + L("Regeln für die Vorschläge", "Rules for the suggestions") + '</b><button class="x" data-wrules="0" aria-label="' + L("Schließen (Esc)", "Close (Esc)") + '">✕</button></div>' + RULES.map(q => {
     const on = ruleOn(q), w = ruleW(q), id = esc(q.id);
     return '<div class="wr' + (on ? "" : " off") + '"><label title="' + esc(L(q.info[0], q.info[1])) + '"><input type="checkbox" data-rule-on="' + id + '"' + (on ? " checked" : "") + "><span>" + esc(L(q.text[0], q.text[1])) + "</span></label>" +
       (q.hart ? '<span class="hint">' + L("ohne Gewicht", "no weight") + "</span>" : '<input type="range" min="0" max="' + q.max + '" step="0.1" value="' + w + '" data-rule-w="' + id + '"' + (on ? "" : " disabled") + ' aria-label="' + esc(L("Gewicht: " + q.text[0], "Weight: " + q.text[1])) + '"><output>' + num(w) + "</output>") +
@@ -249,7 +253,7 @@ function renderPages() {
   h += '<div class="wacts"><button class="pri" data-wacc="1"' + (g.some(Boolean) ? "" : " disabled") + ">✓ " + L("Seite übernehmen", "Accept page") + '</button><button data-wre="1">✦ ' + L("Neu vorfüllen", "Suggest again") + '</button><button data-wlays="1">✦ ' + L("Layouts abwechseln", "Vary layouts") + "</button></div></div>";
   h += '<div class="wright"><div class="wrh"><h3>' + L("Für Rahmen ", "For frame ") + (WE.k + 1) + " (" + shapeName(r) + ", " + cmTxt(r) + ")" + (pg.m ? " · " + esc(pageShort(pg.m)) + " ±1" : "") + "</h3>" +
     (pg.m ? '<button class="chip' + (WE.only ? " on" : "") + '" data-wonly="1">' + L("nur ", "only ") + esc(pageShort(pg.m)) + "</button>" : "") +
-    '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button></div>" + (WE.rules ? rulesHtml() : "") +
+    '<button class="chip' + (WE.rules ? " on" : "") + '" data-wrules="1" aria-expanded="' + WE.rules + '">' + L("Regeln", "Rules") + "</button>" + (WE.rules ? rulesHtml() : "") + "</div>" +
     '<p class="hint">' + L("Sortiert nach Eignung. Der helle Ausschnitt zeigt, was im Rahmen zu sehen wäre. Klick oder Ziehen legt das Foto in den Rahmen, Ziehen zwischen Rahmen tauscht.", "Sorted by fit. The bright area shows what the frame would show. Click or drag puts the photo into the frame; drag between frames to swap.") + "</p>" +
     (list.length ? '<div class="wgrid">' + list.map((p, i) => candHtml(p, pg, r, i, s ? "" : g[WE.k])).join("") + "</div>" : '<p class="hint">' + (pg.m === 0 ? L("Keine freien Fotos in der Vorauswahl.", "No free photos on the shortlist.") : L("Keine freien Fotos aus diesem Monat oder den Nachbarmonaten in der Vorauswahl.", "No free photos from this month or the months next to it on the shortlist.")) + "</p>") + "</div></div>";
   return h;
@@ -273,7 +277,7 @@ function wallClick(e) {
   if (q("data-wov")) { WE.ov = true; render(); return true; }
   if (q("data-wlays")) { autoLayouts(); return true; }
   if (q("data-wnav")) { wGo(WE.m + +q("data-wnav").dataset.wnav); return true; }
-  if (q("data-wrules")) { WE.rules = !WE.rules; render(); return true; }
+  if (q("data-wrules")) { WE.rules = q("data-wrules").dataset.wrules === "1" && !WE.rules; render(); const f = document.querySelector(WE.rules ? "#main .wrules input" : '#main [data-wrules="1"]'); if (f) f.focus(); return true; }
   if (q("data-rule-reset")) { S.rules = {}; save(); wFresh(); render(); toast(L("Regeln auf Standard zurückgesetzt.", "Rules back to their defaults.")); return true; }
   if (e.target.closest(".wrules")) return true;
   if (q("data-wonly")) { WE.only = !WE.only; delete WE.ghost[WE.m]; WE.alt = -1; render(); return true; }
