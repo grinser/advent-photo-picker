@@ -13,6 +13,11 @@ const isWall = () => ACTIVE === WID;
 const pageName = m => m === 0 ? L("Titelseite", "Cover page") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "long"}) + " " + WALL_YEAR;
 const pageShort = m => m === 0 ? L("Titel", "Cover") : new Date(Date.UTC(WALL_YEAR, m - 1, 1)).toLocaleString(LOC, {timeZone: "UTC", month: "short"});
 const photoMonth = p => dt(p).getUTCMonth() + 1;
+/* Gibt es denselben Monat in mehreren Jahren (etwa Dezember 2025 und 2026), bekommen die älteren Fotos das Jahr als
+   Zeichen; das neueste Jahr eines Monats bleibt unmarkiert */
+const photoYear = p => dt(p).getUTCFullYear();
+const NEWEST = {}; P.forEach(p => { const m = photoMonth(p), y = photoYear(p); if (!(NEWEST[m] >= y)) NEWEST[m] = y; });
+const otherYear = p => photoYear(p) < NEWEST[photoMonth(p)] ? photoYear(p) : 0;
 /* Seitenformat und Layouts. Die Seite ist A4 hoch (210 × 297 mm), unten bleibt Platz für das Kalendarium.
    Rahmen als Anteile der Seite [links, oben, Breite, Höhe]; Ränder 8 mm seitlich, 13 mm oben, 6 mm Abstand, Fotos enden
    bei 0,872. Die Raster sind eigene, an typischen Wandkalendern gemessen; andere Formate skalieren über PAGE_MM.

@@ -215,6 +215,7 @@ function frameHtml(w, pg, k, g) {
   if (s && !p) h += '<span class="gtxt">' + L("nicht in diesem Fotostand", "not in this photo set") + "</span>";
   if (p) h += '<img src="' + url("prev", p) + '" alt=""' + imgStyle(s || facePos(p, r)) + ">";
   if (p && s) { h += qualHtml(p, r, s); const a = advLabel(p); if (a) h += '<span class="adv">' + esc(a) + "</span>"; }
+  if (p && otherYear(p)) h += '<span class="fyr">' + otherYear(p) + "</span>";
   if (p && !s) h += '<span class="gl">' + L("Vorschlag", "Suggestion") + (sel.has(p.f) ? "" : L(" · ☆ ohne Stern", " · ☆ no star")) + "</span>";
   if (!f) h += '<span class="plus">+</span>';
   if (crop) h += '<span class="gr" draggable="true" title="' + L("Ziehen, um mit einem anderen Rahmen zu tauschen", "Drag to swap with another frame") + '">⠿ ' + L("tauschen", "swap") + "</span>";
@@ -241,7 +242,7 @@ function candHtml(p, pg, r, i, ghostF) {
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
   return '<button class="wc' + (curI ? " cur" : "") + (NOSTAR.has(p.f) ? " ex" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (NOSTAR.has(p.f) ? L(" · ohne Stern", " · no star") : "") + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
-    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (NOSTAR.has(p.f) ? '<span class="nost">☆ ' + L("ohne Stern", "no star") + "</span>" : "") + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb ? '<span class="nbm">' + (nb === 11 ? "← " + esc(pageShort(photoMonth(p))) : esc(pageShort(photoMonth(p))) + " →") + "</span>" : "") + q + "</button>";
+    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (NOSTAR.has(p.f) ? '<span class="nost">☆ ' + L("ohne Stern", "no star") + "</span>" : "") + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb || otherYear(p) ? '<span class="nbm' + (otherYear(p) ? " yr" : "") + '">' + (nb === 11 ? "← " : "") + esc(pageShort(photoMonth(p))) + (otherYear(p) ? " " + otherYear(p) : "") + (nb === 1 ? " →" : "") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
   return '<span class="sheet mini">' + LAYOUTS[pg.lay].r.map((r, k) => { const s = pg.slots[k], p = s && byName.get(s.f);

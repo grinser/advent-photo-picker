@@ -25,6 +25,7 @@ function tile(p, extra) {
   let b = "";
   if (isWall()) { const a = advLabel(p); if (a) b += '<span class="adv">' + esc(a) + '</span>'; }
   else if (p.f === cover) b += '<span class="cv">' + L("Titelbild", "Cover") + '</span>';
+  { const y = otherYear(p); if (y) b += '<span class="yr" title="' + L("Aufgenommen ", "Taken in ") + y + '">' + y + "</span>"; }
   if (gsz[p.g] > 1) b += "<span>⧉ " + gsz[p.g] + "</span>";
   if (p.lk[1] > 0) b += "<span" + (allLook(p) ? ' style="color:#9be3b9"' : "") + ' title="' + p.lk[0] + L(" von ", " of ") + p.lk[1] + L(" schauen zur Kamera", " look at the camera") + '">👁 ' + p.lk[0] + "/" + p.lk[1] + "</span>";
   if (p.ec > 0) b += '<span class="r" title="' + L("Gesichter mit geschlossenen Augen", "Faces with closed eyes") + '">' + L("Augen zu ", "Eyes closed ") + p.ec + "</span>";

@@ -47,6 +47,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 - Person names, roles, merges and hidden people survive a new `build.py` run with more photos. The page keeps a few
   sample photos per named, merged, hidden or role-holding person in the browser and finds each person again in the new groups; a note says how many
   were carried over. Open the page once with this version before you add photos, so the samples are saved.
+- When the photos hold the same month in more than one year (December 2025 and December 2026), the older ones show
+  their year on the tile, on the suggestions and in the page frames.
 - The page editor's header has two rows, so the arrows keep their place whatever the month's name.
 - Crop on the page: in the chosen frame, drag the photo to move it and pinch or, once you have clicked the frame, use the wheel to zoom; a bar under
   the frame zooms in steps, resets and removes. A photo that prints too small shows a red warning in the frame, one that
