@@ -288,6 +288,7 @@ header{display:grid;gap:8px;padding:10px 16px}
 #sProj{font-weight:600}
 .t .bd .adv,.fr .adv{background:#b3342c;color:#fff7e0;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
 .fr .adv{position:absolute;left:6px;top:6px}
+.wc .adv{position:absolute;right:6px;top:6px;background:#b3342c;color:#fff7e0;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600}
 /* Seiten-Editor: links die Seite (bleibt beim Scrollen stehen), rechts die Vorschläge für den gewählten Rahmen */
 body.wpage .facets{display:none}
 /* Seiten-Editor mit Kopf D: die Seitenleiste behält ihre Breite und zeigt die 13 Seiten; Personen und Orte filtern hier nichts und weichen, die Zeile behält ihre Höhe. ☰ klappt die Seitenleiste ein. */
