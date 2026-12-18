@@ -380,3 +380,16 @@ body.wdnd .sheet.big .fr:not(.drop)::after{content:""} .sheet.big .fr.drop{box-s
 #hrow h1{font-size:0;margin:0;gap:0}  /* die Projektwahl daneben nennt schon den Namen; das Logo bleibt */
 #undoBox{flex:none;display:flex;gap:2px}
 #undoBox button{font-size:17px;color:var(--tx)} #undoBox button[aria-disabled=true]{opacity:.35;cursor:default}
+/* Durchblättern: fertiger Kalender im Vollbild */
+#wshow{position:fixed;inset:0;z-index:30;background:#111;display:grid;grid-template-columns:64px 1fr 64px;grid-template-rows:auto 1fr;align-items:center;justify-items:center;outline:none}
+#wshow[hidden]{display:none}
+#wshow .wsbar{grid-column:1/-1;width:100%;display:flex;gap:14px;align-items:baseline;padding:10px 16px;color:#eee}
+#wshow .wsbar b{font-size:17px} #wshow .wsbar .n{color:#aaa} #wshow .wsbar .hint{margin-left:auto;color:#888;font-size:13px}
+#wshow .wsbar button{min-width:44px;min-height:44px;background:transparent;border:0;color:#eee;font-size:20px;cursor:pointer}
+#wshow .sheet.show{width:min(calc(100vw - 140px),calc((100dvh - 84px) * 210 / 297));aspect-ratio:210/297;min-width:0;margin:0;box-shadow:0 6px 30px rgba(0,0,0,.6)}
+#wshow .sheet.show .fr{cursor:default} #wshow .sheet.show .fr.empty{outline:1px dashed #ccc;outline-offset:-1px;background:#f6f6f6}
+#wshow .calname{position:absolute;left:0;top:.5em;background:#fff;padding:0 .3em 0 0;font:600 clamp(11px,1.6vh,18px)/1 var(--font,inherit);color:#333;text-transform:capitalize}
+#wshow .calgrid{opacity:1}
+#wshow .wsnav{width:52px;height:88px;border-radius:12px;border:0;background:rgba(255,255,255,.08);color:#eee;font-size:38px;cursor:pointer}
+#wshow .wsnav:disabled{opacity:.2;cursor:default}
+@media (max-width:800px){#wshow{grid-template-columns:1fr}#wshow .wsnav{display:none}#wshow .sheet.show{width:min(calc(100vw - 16px),calc((100dvh - 84px) * 210 / 297))}#wshow .wsbar .hint{display:none}}

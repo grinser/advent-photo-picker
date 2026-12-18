@@ -15,6 +15,9 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- Flip through the finished wall calendar in full screen: "Flip through" in the page editor or the overview shows
+  one page at a time with only the placed photos and their crops. Arrow keys, Page Up/Down or a swipe turn pages,
+  Esc goes back.
 - Only one tab edits at a time. When another tab saves, an older tab covers itself and stops saving, so it can
   never overwrite newer picks. It offers "Continue here" (loads the latest state) or, on purpose only, "Keep this
   state".

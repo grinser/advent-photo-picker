@@ -261,7 +261,7 @@ function renderPages() {
   autoLayoutsQuiet(w);
   if (WE.m === null) { const m = w.pages.findIndex(pg => pg.slots.slice(0, pg.n).some(s => !s)); WE.m = m < 0 ? 0 : m; WE.k = Math.max(0, firstEmpty(w.pages[WE.m], 0)); }
   if (WE.ov) {
-    return title + '<div class="wacts"><button data-wlays="1">✦ ' + L("Layouts abwechselnd vorschlagen", "Suggest varied layouts") + '</button><span class="hint">' + L("Leere Seiten bekommen ein Layout passend zu den Hoch- und Querformaten ihres Monats, nie zweimal dasselbe hintereinander.", "Empty pages get a layout that fits the portrait and landscape photos of their month, never the same one twice in a row.") + "</span></div>" +
+    return title + '<div class="wacts"><button class="pri" data-wshow="1">▶ ' + L("Kalender durchblättern", "Flip through the calendar") + '</button><button data-wlays="1">✦ ' + L("Layouts abwechselnd vorschlagen", "Suggest varied layouts") + '</button><span class="hint">' + L("Leere Seiten bekommen ein Layout passend zu den Hoch- und Querformaten ihres Monats, nie zweimal dasselbe hintereinander.", "Empty pages get a layout that fits the portrait and landscape photos of their month, never the same one twice in a row.") + "</span></div>" +
       '<div class="wov">' + w.pages.map(pg => '<button class="wovp' + (pg.m === WE.m ? " here" : "") + '" data-wpg="' + pg.m + '">' + miniSheet(pg) + "<b>" + esc(pageName(pg.m)) + "</b><small>" + pg.slots.slice(0, pg.n).filter(Boolean).length + "/" + pg.n + " · " + esc(layName(pg.lay)) + "</small></button>").join("") + "</div>";
   }
   const pg = w.pages[WE.m]; if (WE.k >= pg.n) WE.k = 0;
@@ -273,7 +273,7 @@ function renderPages() {
   vis = list;
   let h = '<div class="wed"><div class="wleft"><div class="wpgh"><div class="wpn"><button class="nav wsb" data-wside="1" aria-expanded="' + !(V2 && V2.ui && V2.ui.wside === false) + '" title="' + L("Seitenliste ein- oder ausblenden", "Show or hide the page list") + '" aria-label="' + L("Seitenliste", "Page list") + '">☰</button><button class="nav" data-wnav="-1" aria-label="' + L("Vorige Seite", "Previous page") + '">‹</button><h3>' + esc(pageName(pg.m)) + '</h3><button class="nav" data-wnav="1" aria-label="' + L("Nächste Seite", "Next page") + '">›</button></div><div class="wpt">' +
     '<select data-lay="' + pg.m + '" title="' + L("Layout dieser Seite", "Layout of this page") + '">' + Object.keys(LAYOUTS).filter(id => layOk(pg.m, id)).map(id => '<option value="' + id + '"' + (id === pg.lay ? " selected" : "") + ">" + esc(layName(id)) + "</option>").join("") + "</select>" +
-    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button></div></div>" +
+    '<button data-wov="1" title="' + L("Alle 13 Seiten (Esc)", "All 13 pages (Esc)") + '">' + L("Alle Seiten", "All pages") + "</button>" + '<button data-wshow="1" title="' + L("Fertigen Kalender im Vollbild durchblättern", "Turn through the finished calendar in full screen") + '">▶ ' + L("Durchblättern", "Flip through") + "</button></div></div>" +
     '<div class="wmode' + (s ? " on" : "") + '" id="wmode">' + zoomLine(pg) + "</div>" +
     '<div class="sheet big">' + LAYOUTS[pg.lay].r.map((x, k) => frameHtml(w, pg, k, g)).join("") + toolbarHtml(pg) + (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"></div>' : "") + "</div>";
   const over = pg.slots.map((x, k) => k >= pg.n && x ? k : -1).filter(k => k >= 0);
@@ -303,6 +303,7 @@ function wallClick(e) {
   const q = a => e.target.closest("[" + a + "]"), w = wp(); if (!w) return false;
   if (q("data-wpg")) { wGo(+q("data-wpg").dataset.wpg); return true; }
   if (q("data-wov")) { WE.ov = true; render(); return true; }
+  if (q("data-wshow")) { showOpen(WE.ov ? 0 : WE.m); return true; }
   if (q("data-wlays")) { autoLayouts(); return true; }
   if (q("data-wnav")) { wGo(WE.m + +q("data-wnav").dataset.wnav); return true; }
   if (q("data-wrules")) { WE.rules = q("data-wrules").dataset.wrules === "1" && !WE.rules; render(); const f = document.querySelector(WE.rules ? "#main .wrules input" : '#main [data-wrules="1"]'); if (f) f.focus(); return true; }
@@ -381,3 +382,46 @@ function wallDrop(e) {
   return true;
 }
 function wallDragEnd() { const was = wDragF || wDragK >= 0 || document.body.classList.contains("wdnd"); wDragF = null; wDragK = -1; document.body.classList.remove("wdnd"); document.querySelectorAll("#main .fr.drop, #main .fr.dragging").forEach(x => x.classList.remove("drop", "dragging")); if (was) wRender(); }
+
+/* ---------- Durchblättern: der fertige Kalender im Vollbild, eine Seite nach der anderen, ohne Vorschläge ---------- */
+const WS = {on: false, m: 0, x0: null};
+function showSheet(pg) {
+  return '<div class="sheet show">' + LAYOUTS[pg.lay].r.map((r, k) => { const s = pg.slots[k], p = s && byName.get(s.f);
+    return '<div class="fr' + (p ? "" : " empty") + '" style="left:' + r[0] * 100 + "%;top:" + r[1] * 100 + "%;width:" + r[2] * 100 + "%;height:" + r[3] * 100 + '%">' + (p ? '<img src="' + url("prev", p) + '" alt=""' + imgStyle(s) + ">" : "") + "</div>"; }).join("") +
+    (pg.m ? '<div class="calgrid" style="top:' + CAL_TOP * 100 + '%"><span class="calname">' + esc(pageName(pg.m)) + "</span></div>" : "") + "</div>";
+}
+function showRender() {
+  const w = wp(), el = $("wshow"); if (!w || !el) return; const pg = w.pages[WS.m];
+  const n = pg.slots.slice(0, pg.n).filter(s => s && byName.has(s.f)).length;
+  el.innerHTML = '<div class="wsbar"><b>' + esc(pageName(pg.m)) + '</b><span class="n">' + (WS.m + 1) + " / " + w.pages.length + (n < pg.n ? " · " + L("noch ", "") + (pg.n - n) + L(" Rahmen leer", " frames empty") : "") + "</span>" +
+    '<span class="hint">' + L("← → blättern · Esc zurück", "← → turn pages · Esc to go back") + '</span><button data-ws="close" aria-label="' + L("Schließen", "Close") + '">✕</button></div>' +
+    '<button class="wsnav prev" data-ws="-1" aria-label="' + L("Vorige Seite", "Previous page") + '"' + (WS.m ? "" : " disabled") + ">‹</button>" + showSheet(pg) +
+    '<button class="wsnav next" data-ws="1" aria-label="' + L("Nächste Seite", "Next page") + '"' + (WS.m < w.pages.length - 1 ? "" : " disabled") + ">›</button>";
+  el.setAttribute("aria-label", L("Wandkalender ", "Wall calendar ") + WALL_YEAR + ", " + pageName(pg.m));
+}
+function showGo(m) { const w = wp(); if (!w) return; WS.m = Math.max(0, Math.min(w.pages.length - 1, m)); showRender(); }
+function showOpen(m) {
+  if (!wp()) return; let el = $("wshow");
+  if (!el) { el = document.createElement("div"); el.id = "wshow"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.tabIndex = -1; document.body.appendChild(el);
+    el.addEventListener("click", e => { const b = e.target.closest("[data-ws]"); if (!b) return; if (b.dataset.ws === "close") showClose(); else showGo(WS.m + +b.dataset.ws); });
+    el.addEventListener("pointerdown", e => { WS.x0 = e.pointerType === "mouse" ? null : e.clientX; });
+    el.addEventListener("pointerup", e => { if (WS.x0 === null) return; const d = e.clientX - WS.x0; WS.x0 = null; if (Math.abs(d) > 50) showGo(WS.m + (d < 0 ? 1 : -1)); }); }
+  WS.on = true; WS.back = document.activeElement; el.hidden = false; showGo(m); el.focus();
+  try { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+}
+function showClose() {
+  const el = $("wshow"); if (!el || !WS.on) return; WS.on = false; el.hidden = true;
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  if (WS.m !== WE.m && !WE.ov) wGo(WS.m); requestAnimationFrame(() => { const f = WS.back && WS.back.isConnected && WS.back !== document.body ? WS.back : document.querySelector("#main [data-wshow]"); if (f) f.focus(); });
+}
+/* Tasten im Durchblättern: vor allen anderen Tasten der App */
+document.addEventListener("keydown", e => {
+  if (!WS.on || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key, go = d => { e.preventDefault(); e.stopImmediatePropagation(); showGo(WS.m + d); };
+  if (k === "ArrowRight" || k === "PageDown" || k === "]" || (k === " " && !e.shiftKey)) return go(1);
+  if (k === "ArrowLeft" || k === "PageUp" || k === "[" || (k === " " && e.shiftKey)) return go(-1);
+  if (k === "Home") return go(-WS.m); if (k === "End") return go(99);
+  if (k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); showClose(); return; }
+  if (k !== "Tab" && k !== "Enter") { e.stopImmediatePropagation(); }
+}, true);
+/* Esc beendet auch das Vollbild des Browsers: dann auch das Durchblättern schließen */
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && WS.on) showClose(); });
