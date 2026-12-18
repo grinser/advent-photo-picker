@@ -71,11 +71,13 @@ document.addEventListener("click", e => {
   if (t) { const p = P[+t.dataset.i]; if (e.target.closest("[data-star]")) toggleSel(p); else if (e.target.closest("[data-door]")) toggleFin(p); else { $("ex").hidden = true; openLb(p); } return; }
   /* Monate, Orte und Personen werden neu gezeichnet: mit der Tastatur bedient, bekommt der neue Knopf den Fokus zurück */
   const keep = (sel, fn) => { const kb = !e.detail; fn(); if (kb) { const b = document.querySelector(sel); if (b) b.focus({preventScroll: true}); } };
-  const m = e.target.closest("[data-m]"); if (m) { const k = m.dataset.m; keep('#months [data-m="' + k + '"]', () => { F.month = F.month === k ? "" : k; render(); window.scrollTo(0, 0); }); const a = document.querySelector("#months .mo.on"); if (a && a.scrollIntoView) a.scrollIntoView({block: "nearest", inline: "nearest"}); return; }
+  /* im Seiten-Editor filtern Monate, Orte und Personen nichts: ein Klick zeigt die passenden Fotos in der Galerie (setzt den Filter, statt ihn umzuschalten) */
+  const ed = isWall() && F.fin && !!e.target.closest("#months [data-m], #places [data-o], #persons [data-p], #persons [data-nope]"); if (ed) F.fin = false;
+  const m = e.target.closest("[data-m]"); if (m) { const k = m.dataset.m; keep('#months [data-m="' + k + '"]', () => { F.month = F.month === k && !ed ? "" : k; render(); window.scrollTo(0, 0); }); const a = document.querySelector("#months .mo.on"); if (a && a.scrollIntoView) a.scrollIntoView({block: "nearest", inline: "nearest"}); return; }
   if (e.target.closest("[data-ex]")) { openEx(); return; }
-  const po = e.target.closest("[data-o]"); if (po) { const k = po.dataset.o; keep('#places [data-o="' + k + '"]', () => { F.place = F.place === k ? "" : k; render(); }); return; }
-  if (e.target.closest("[data-nope]")) { $("bNoPe").onclick(); return; }
-  const pe = e.target.closest("[data-p]"); if (pe) { const k = pe.dataset.p; keep('#persons [data-p="' + k + '"]', () => { F.nope = false; F.person = F.person === k ? "" : k; render(); }); return; }
+  const po = e.target.closest("[data-o]"); if (po) { const k = po.dataset.o; keep('#places [data-o="' + k + '"]', () => { F.place = F.place === k && !ed ? "" : k; render(); }); return; }
+  if (e.target.closest("[data-nope]")) { if (ed && F.nope) render(); else $("bNoPe").onclick(); return; }
+  const pe = e.target.closest("[data-p]"); if (pe) { const k = pe.dataset.p; keep('#persons [data-p="' + k + '"]', () => { F.nope = false; F.person = F.person === k && !ed ? "" : k; render(); }); return; }
   const tb = e.target.closest("[data-tab]"); if (tb) { tab = tb.dataset.tab; lbStrip(); return; }
 });
 const setView = v => { F.only = v === "pre"; F.fin = v === "fin"; render(); window.scrollTo(0, 0); };

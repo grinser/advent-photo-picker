@@ -41,7 +41,9 @@ def test_sidebar_months_filter_and_show_their_doors(picker):
     page = picker.page
     k = page.evaluate("() => ym(byName.get([...fin][0]))")
     doors = page.evaluate("k => [...fin].filter(f => ym(byName.get(f)) === k).length", k)
-    assert page.locator(f'#months .mo[data-m="{k}"] .dts img').count() == doors
+    assert page.locator(f'#months .mo[data-m="{k}"] .dts img').count() == (doors if doors <= 3 else 2)
+    if doors > 3:
+        assert picker.text(f'#months .mo[data-m="{k}"] .dts i') == f"+{doors - 2}"
     page.click(f'#months .mo[data-m="{k}"]')
     assert page.evaluate("() => F.month") == k
     assert page.locator('#months .mo.all:not(.on)').is_visible()  # way back to all months
@@ -153,3 +155,34 @@ def test_phone_tile_size_by_pinch_and_in_settings(picker):
     page.set_viewport_size({"width": 1280, "height": 900})  # back on a wide window the status bar returns
     page.wait_for_timeout(100)
     assert page.locator("#foot #tszR").is_visible()
+
+
+def test_sidebar_does_not_jump_when_doors_change(picker):
+    """Every month row has the same height, so a new door or a door count of 0 or 9 moves nothing below it."""
+    picker.open()
+    page = picker.page
+    tops = "() => [...document.querySelectorAll('#months .mo')].map(e => [Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().height)])"
+    before = page.evaluate(tops)
+    assert len({h for _, h in before}) == 1
+    side = page.evaluate("() => document.getElementById('side').getBoundingClientRect().top")
+    page.evaluate("() => { P.filter(p => !isOut(p)).forEach(p => { if (fin.size < MAX) { sel.add(p.f); fin.add(p.f); } }); cover = cover || [...fin][0]; save(); render(); }")
+    assert page.locator("#bEx.pri").count() == 1
+    assert page.evaluate(tops) == before
+    assert page.evaluate("() => document.getElementById('side').getBoundingClientRect().top") == side
+    page.evaluate("() => { fin.clear(); cover = null; save(); render(); }")
+    assert page.evaluate(tops) == before
+
+
+def test_page_editor_keeps_sidebar_and_people_row(picker):
+    """Wall calendar: opening a page changes neither the sidebar width nor the rows; a month click there shows that month in the gallery."""
+    picker.open()
+    page = picker.page
+    page.select_option("#sProj", "wall-2027")
+    box = lambda: page.evaluate("() => [document.getElementById('side').getBoundingClientRect().width, document.getElementById('frow').offsetHeight, document.getElementById('months').offsetHeight > 0]")
+    gallery = box()
+    page.click('#cal [data-page="5"]')
+    assert page.evaluate("() => document.body.classList.contains('wpage')")
+    assert box() == gallery
+    k = page.evaluate("() => months[3]")
+    page.click(f'#months .mo[data-m="{k}"]')
+    assert page.evaluate("() => [F.fin, F.month]") == [False, k]
