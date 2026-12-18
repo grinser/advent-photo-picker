@@ -2,6 +2,7 @@
 /* Galerie: Filter, Kacheln, Kopf, Auswahl, URL-Anker, Tastatur-Markierung */
 function match(p) {
   if (F.noadv && (fin.has(p.f) || cover === p.f)) return false;
+  if (F.onlyadv && !(fin.has(p.f) || cover === p.f)) return false;
   if (F.month && ym(p) !== F.month) return false;
   if (F.place !== "" && (F.place === "x" ? !p.eo : p.eo || p.ep !== +F.place)) return false;
   if (F.person !== "" && !p.pe.includes(+F.person)) return false;
@@ -86,7 +87,7 @@ function head() {
   else document.querySelectorAll(".t.sel .door").forEach(el => { const p = P[+el.parentNode.dataset.i]; el.textContent = door.has(p.f) ? door.get(p.f) : fin.has(p.f) ? "✓" : "+"; el.classList.toggle("pin", !!S.pin[p.f]); if (S.pin[p.f] && !el.title.includes("·")) el.title = L("Nummer festgelegt · ", "Number fixed · ") + el.title; });
   const n = fin.size, viewAll = !F.only && !F.fin;
   $("h1").textContent = isWall() ? L("Wandkalender ", "Wall calendar ") + WALL_YEAR : L("Adventkalender", "Advent calendar"); $("sProj").value = ACTIVE;
-  $("bFin").firstElementChild.textContent = isWall() ? L("Seiten", "Pages") : L("Türchen", "Doors"); $("bNoAdv").hidden = !isWall();
+  $("bFin").firstElementChild.textContent = isWall() ? L("Seiten", "Pages") : L("Türchen", "Doors"); $("bNoAdv").hidden = $("bOnlyAdv").hidden = !isWall();
   $("nAll").textContent = viewAll ? vis.length : ""; $("nPre").textContent = sel.size; if (isWall()) { const w = wp(), np = w ? w.pages.reduce((a, pg) => a + pg.slots.slice(0, pg.n).filter(Boolean).length, 0) : 0, nt = w ? w.pages.reduce((a, pg) => a + pg.n, 0) : 0; $("nFin").textContent = np + "/" + nt; } else $("nFin").textContent = n + "/" + MAX + (n > MAX ? L(" · " + (n - MAX) + " zu viel", " · " + (n - MAX) + " too many") : "") + (cover ? L(" +Titel", " +cover") : ""); $("nFin").className = n > MAX ? "over" : "";
   $("bAll").className = viewAll ? "on" : ""; $("bFin").title = L("Nur die " + MAX + " Türchen und das Titelbild zeigen. Titelbild: " + (cover ? "gewählt" : "fehlt noch"), "Show only the " + MAX + " doors and the cover. Cover: " + (cover ? "chosen" : "missing"));
   const per = {}, pre = {}; fin.forEach(f => { const k = ym(byName.get(f)); per[k] = (per[k] || 0) + 1; }); sel.forEach(f => { const k = ym(byName.get(f)); pre[k] = (pre[k] || 0) + 1; });
@@ -113,8 +114,9 @@ function head() {
   if (F.sort === "s") act.push(["sort", L("nach Qualität", "by quality")]);
   if (F.sort === "r") act.push(["sort", L("empfohlen", "recommended")]);
   if (F.noadv) act.push(["noadv", L("nicht im Adventkalender", "not in the Advent calendar")]);
+  if (F.onlyadv) act.push(["onlyadv", L("nur Adventkalender", "Advent calendar only")]);
   $("active").innerHTML = act.map(a => '<button class="af" data-af="' + a[0] + '" title="' + L("Filter entfernen", "Remove filter") + '">' + esc(a[1]) + " ✕</button>").join("");
-  const nf = act.filter(a => ["place", "ori", "src", "look", "unseen", "nope", "noadv"].includes(a[0])).length;
+  const nf = act.filter(a => ["place", "ori", "src", "look", "unseen", "nope", "noadv", "onlyadv"].includes(a[0])).length;
   $("bFilter").textContent = "Filter" + (nf ? " (" + nf + ")" : "") + " ▾"; $("bFilter").className = nf ? "on" : "";
   $("sPlace").value = F.place; $("sOri").value = F.ori; $("sSrc").value = F.src; $("sSort").value = F.sort;
   const cand = P.filter(p => !isOut(p)).length;
@@ -124,7 +126,7 @@ function head() {
     (seen.size ? '<u data-resetseen="1">' + L("(zurücksetzen)", "(reset)") + "</u>" : "");
   $("stat").title = sx + L(" · Antippen zeigt alles", " · tap to show all");
   writeHash();
-  $("bNoAdv").className = F.noadv ? "on" : ""; $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
+  $("bNoAdv").className = F.noadv ? "on" : ""; $("bOnlyAdv").className = F.onlyadv ? "on" : ""; $("bOnly").className = F.only ? "on" : ""; $("bOut").className = F.out ? "on" : ""; $("bRej").className = F.rej ? "on" : ""; $("bFin").className = F.fin ? "on" : ""; $("bLook").className = F.look ? "on" : ""; $("bNew").className = F.unseen ? "on" : ""; $("bNoPe").className = F.nope ? "on" : "";
   if (isWall()) { $("nFin").className = ""; $("bFin").title = L("Die Seiten des Wandkalenders zeigen", "Show the pages of the wall calendar"); }
 }
 function refreshTiles(p) {
@@ -150,7 +152,7 @@ let anchor = "", scrollTimer = 0;
 function writeHash() {
   const q = new URLSearchParams();
   if (F.month) q.set("m", F.month); if (F.place !== "") q.set("o", F.place); if (F.person !== "") q.set("p", F.person);
-  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv"].forEach(k => { if (F[k]) q.set(k, "1"); });
+  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv", "onlyadv"].forEach(k => { if (F[k]) q.set(k, "1"); });
   if (F.ori) q.set("f", F.ori);
   if (F.src) q.set("q", F.src);
   if (F.sort !== "t") q.set("s", F.sort);
@@ -162,7 +164,7 @@ function writeHash() {
 function readHash() {
   const q = new URLSearchParams((location.hash || "").slice(1));
   F.month = q.get("m") || ""; F.place = q.get("o") || ""; F.person = q.get("p") || "";
-  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv"].forEach(k => F[k] = q.get(k) === "1"); F.ori = ["q", "h"].includes(q.get("f")) ? q.get("f") : ""; F.sort = ["s", "r"].includes(q.get("s")) ? q.get("s") : "t";
+  ["out", "only", "rej", "look", "unseen", "nope", "fin", "noadv", "onlyadv"].forEach(k => F[k] = q.get(k) === "1"); if (F.noadv && F.onlyadv) F.noadv = false; F.ori = ["q", "h"].includes(q.get("f")) ? q.get("f") : ""; F.sort = ["s", "r"].includes(q.get("s")) ? q.get("s") : "t";
   F.src = q.get("q") || ""; if (F.src && F.src !== "wa" && F.src !== "s:" && !EXTRA.includes(F.src.slice(2))) F.src = "";
   if (F.month && !months.includes(F.month)) F.month = "";
   if (F.place !== "" && F.place !== "x" && !D.places[+F.place]) F.place = "";

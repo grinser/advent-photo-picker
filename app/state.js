@@ -163,5 +163,5 @@ function pinDoor(p, n) {
   changed(p); render();
 }
 function swapDoors(a, b) { const na = door.get(a.f), nb = door.get(b.f); if (!na || !nb || a === b) return; S.pin[a.f] = nb; S.pin[b.f] = na; changed(a); render(); toast(L("Türchen " + na + " und " + nb + " getauscht.", "Doors " + na + " and " + nb + " swapped.")); }
-const F = {month: "", place: "", person: "", out: false, only: false, rej: false, look: false, unseen: false, nope: false, fin: false, noadv: false, ori: "", src: "", sort: "t"};
+const F = {month: "", place: "", person: "", out: false, only: false, rej: false, look: false, unseen: false, nope: false, fin: false, noadv: false, onlyadv: false, ori: "", src: "", sort: "t"};
 let vis = [], cur = null, tab = "n";

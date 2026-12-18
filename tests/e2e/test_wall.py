@@ -125,15 +125,20 @@ def test_recommended_order_puts_blurry_last(picker):
     assert not blurry or not sharp or min(blurry) > max(sharp)
 
 
-def test_advent_photos_are_never_suggested_but_can_be_placed(picker):
+def test_advent_photos_are_listed_but_never_suggested_in_a_frame(picker):
     to_wall(picker)
     picker.page.click("#bFin")
     adv = set(picker.page.evaluate("() => [...fin, cover].filter(Boolean)"))
     assert adv, "demo needs Advent doors"
-    sugg = picker.page.evaluate("""() => { const w = wp(), out = [];
-      w.pages.forEach(pg => { for (let k = 0; k < pg.n; k++) wCands(w, pg, k).forEach(p => out.push(p.f)); ghostsOf(w, pg).forEach(f => f && out.push(f)); });
-      return out; }""")
-    assert sugg and not adv & set(sugg)
+    listed, ghosts = picker.page.evaluate("""() => { const w = wp(), l = [], g = [];
+      w.pages.forEach(pg => { for (let k = 0; k < pg.n; k++) wCands(w, pg, k).forEach(p => l.push(p.f)); ghostsOf(w, pg).forEach(f => f && g.push(f)); });
+      return [l, g]; }""")
+    assert adv & set(listed), "Advent photos stand in the list, sorted in with the others"
+    assert ghosts and not adv & set(ghosts), "but never as a suggestion in a frame"
+    go_page(picker, 4)
+    badges = picker.page.locator("#main .wc .adv")
+    if badges.count():
+        assert badges.first.inner_text().startswith("Advent")
     f = sorted(adv)[0]
     picker.page.evaluate("f => wallPlace(byName.get(f), photoMonth(byName.get(f)))", f)
     assert any(s and s["f"] == f for pg in pages(picker) for s in pg["slots"])
@@ -211,3 +216,16 @@ def test_neighbour_months_are_suggested_after_the_page_month(picker):
         assert all((x - m) % 12 in (0, 1, 11) for x in r["ms"])
         assert r["badges"] == sum(1 for x in r["ms"] if x != m)
     assert any(r["badges"] for r in res), "demo should have at least one neighbour suggestion"
+
+
+def test_gallery_filters_advent_only_or_without_advent(picker):
+    to_wall(picker)
+    picker.page.click("#bAll")
+    adv = set(picker.page.evaluate("() => [...fin, cover].filter(Boolean)"))
+    shown = lambda: set(picker.page.evaluate("() => vis.map(p => p.f)"))
+    picker.page.click("#bFilter")
+    picker.page.click("#bOnlyAdv")
+    assert shown() and shown() <= adv
+    picker.page.click("#bNoAdv")                                   # the two exclude each other
+    assert picker.page.evaluate("() => [F.noadv, F.onlyadv]") == [True, False]
+    assert shown() and not shown() & adv

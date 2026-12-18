@@ -66,7 +66,8 @@ $("main").addEventListener("dragend", () => { if (isWall()) wallDragEnd(); });
 $("main").addEventListener("change", e => { const t = e.target.closest("[data-lay]"); if (t && isWall()) { wallLayout(+t.dataset.lay, t.value); t.blur(); } });
 $("sProj").insertAdjacentHTML("beforeend", '<option value="' + WID + '">' + L("Wandkalender ", "Wall calendar ") + WALL_YEAR + "</option>");
 $("sProj").onchange = e => { setProject(e.target.value); e.target.blur(); };
-$("bNoAdv").onclick = () => { F.noadv = !F.noadv; render(); };
+$("bNoAdv").onclick = () => { F.noadv = !F.noadv; if (F.noadv) F.onlyadv = false; render(); };
+$("bOnlyAdv").onclick = () => { F.onlyadv = !F.onlyadv; if (F.onlyadv) F.noadv = false; render(); };
 $("lPage").onchange = e => { const v = e.target.value; e.target.blur(); if (cur && v !== "") wallPlace(cur, +v); };
 $("main").addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest(".t.fin"); if (!t || !F.fin || !door.size) return; dragDoor = P[+t.dataset.i]; t.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragDoor.f); });
 $("main").addEventListener("dragover", e => {

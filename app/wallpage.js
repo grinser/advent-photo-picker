@@ -113,19 +113,24 @@ $("main").addEventListener("change", e => {
 const NOSTAR_MAX = 12, NOSTAR_MIN = 1.5;
 const extraOk = p => !!ruleIf("ohne_stern") && !sel.has(p.f) && !rej.has(p.f) && !isOut(p) && hasFace(p) && p.s >= SHARP_MIN && rankScore(p) >= NOSTAR_MIN;
 let NOSTAR = new Set();  /* welche Kandidaten der zuletzt berechneten Liste keinen Stern haben */
+let ADVS = new Set();  /* welche Kandidaten Advent-Fotos sind: in der Liste, aber nie Vorschlag im Rahmen */
 function wCands(w, pg, k, skip) {
   const r = LAYOUTS[pg.lay].r[k]; if (!r) return [];
   const used = placedSet(w); (skip || []).forEach(f => used.add(f));
-  const okHere = p => p && !fin.has(p.f) && cover !== p.f && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0), fits = p => okHere(p) && !used.has(p.f);
+  /* Advent-Fotos (Türchen, Titelbild) stehen einsortiert mit in der Liste (Reinhard), werden aber nie von selbst in einen Rahmen gelegt */
+  const isAdv = p => fin.has(p.f) || cover === p.f;
+  const okHere = p => p && (pg.m === 0 || [0, 1, 11].includes(nbOf(p, pg.m))) && (!WE.only || nbOf(p, pg.m) === 0), fits = p => okHere(p) && !used.has(p.f);
   const c = ruleCtx(w, pg, k), rank = ps => ps.map(p => [p, wScore(p, pg, r, c)]).sort((a, b) => a[1].last - b[1].last || b[1].s - a[1].s || a[0].t - b[0].t);
-  const out = rank([...sel].map(f => byName.get(f)).filter(fits));
+  const pool = new Set(sel); if (cover) pool.add(cover);
+  const out = rank([...pool].map(f => byName.get(f)).filter(fits));
   /* danach, nie davor: die besten Fotos ohne Stern, ohne solche, deren Gesichter nicht passen */
-  const ex = ruleIf("ohne_stern") ? rank(P.filter(p => fits(p) && extraOk(p))).filter(a => !a[1].last).slice(0, NOSTAR_MAX) : [];
+  const ex = ruleIf("ohne_stern") ? rank(P.filter(p => fits(p) && !isAdv(p) && extraOk(p))).filter(a => !a[1].last).slice(0, NOSTAR_MAX) : [];
   /* das Foto im gewählten Rahmen steht mit in der Liste (an seinem Platz, sonst ganz vorne), damit es dort markiert ist */
   const own = pg.slots[k] && byName.get(pg.slots[k].f);
   if (own && !out.some(a => a[0] === own)) { const a = [own, wScore(own, pg, r, c)]; if (okHere(own) && sel.has(own.f)) { out.push(a); out.sort((x, y) => x[1].last - y[1].last || y[1].s - x[1].s || x[0].t - y[0].t); } else out.unshift(a); }
-  WHY = new Map(out.concat(ex).map(a => [a[0].f, a[1]])); NOSTAR = new Set(ex.map(a => a[0].f));
-  return out.concat(ex).map(a => a[0]);
+  const all = out.concat(ex);
+  WHY = new Map(all.map(a => [a[0].f, a[1]])); NOSTAR = new Set(ex.map(a => a[0].f)); ADVS = new Set(out.filter(a => isAdv(a[0])).map(a => a[0].f));
+  return all.map(a => a[0]);
 }
 /* Vorschläge der Seite: fehlende oder ungültige (inzwischen gelegt, nicht mehr in der Vorauswahl) neu suchen */
 /* Eingefroren (Reinhard): sobald auf einer Seite ein Foto liegt, bleiben ihre übrigen Vorschläge fest und werden mit der
@@ -138,7 +143,7 @@ function ghostsOf(w, pg) {
   for (let k = 0; k < WALL_MAX; k++) {
     if (k >= pg.n || pg.slots[k]) { g[k] = null; continue; }
     const f = g[k]; if (f && (sel.has(f) || extraOk(byName.get(f))) && !used.has(f) && !fin.has(f) && cover !== f && g.indexOf(f) === k) continue;
-    const c = wCands(w, pg, k, others.concat(g.filter(Boolean)))[0]; g[k] = c ? c.f : null;
+    const c = wCands(w, pg, k, others.concat(g.filter(Boolean))).find(p => !ADVS.has(p.f)); g[k] = c ? c.f : null;
   }
   if (locked(pg)) pg.sug = g.slice(); else delete pg.sug;  /* gespeichert beim nächsten save() */
   return g;
@@ -249,7 +254,7 @@ function candHtml(p, pg, r, i, ghostF) {
   const ok = curI ? '<span class="ok">' + (p.f === ghostF ? L("✓ im Rahmen", "✓ in the frame") : "Enter ↵") + "</span>" : "";
   const q = lv === 2 ? "" : (lv ? "" : '<span class="warn" aria-hidden="true">⚠</span>') + '<span class="qb q' + lv + '" title="' + (lv ? L("Druckqualität knapp", "Print quality low") : L("Zu niedrig für den Druck", "Too low for print")) + '">' + (lv ? "▲ " : "✕ ") + d + " dpi</span>";
   return '<button class="wc' + (curI ? " cur" : "") + (NOSTAR.has(p.f) ? " ex" : "") + '" data-wc="' + p.i + '" draggable="true" aria-label="' + esc(fmt(p)) + (NOSTAR.has(p.f) ? L(" · ohne Stern", " · no star") : "") + (nb ? " · " + esc(pageShort(photoMonth(p))) : "") + (lv < 2 ? " · " + d + " dpi" : "") + '" style="aspect-ratio:' + (hasSize(p) ? p.w + "/" + p.h : "4/3") + '" title="' + esc(fmt(p)) + (d ? " · " + d + L(" dpi in diesem Rahmen", " dpi in this frame") : "") + esc(whyTxt(WHY.get(p.f))) + '">' +
-    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (NOSTAR.has(p.f) ? '<span class="nost">☆ ' + L("ohne Stern", "no star") + "</span>" : "") + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb || otherYear(p) ? '<span class="nbm' + (otherYear(p) ? " yr" : "") + '">' + (nb === 11 ? "← " : "") + esc(pageShort(photoMonth(p))) + (otherYear(p) ? " " + otherYear(p) : "") + (nb === 1 ? " →" : "") + "</span>" : "") + q + "</button>";
+    '<img loading="lazy" src="' + url("thumbs", p) + '" srcset="' + tileSrcset(p) + '" sizes="' + TILE_STEPS[Math.min(tileStep, TILE_STEPS.length - 1)] + 'px" alt="">' + cropBox(p, r) + ok + (NOSTAR.has(p.f) ? '<span class="nost">☆ ' + L("ohne Stern", "no star") + "</span>" : "") + (advLabel(p) ? '<span class="adv">' + esc(advLabel(p)) + "</span>" : "") + (facesFit(p, r) ? "" : '<span class="cut" title="' + L("Nicht alle Gesichter passen in diesen Rahmen", "Not all faces fit this frame") + '">✂ ' + L("Gesichter", "faces") + "</span>") + (nb || otherYear(p) ? '<span class="nbm' + (otherYear(p) ? " yr" : "") + '">' + (nb === 11 ? "← " : "") + esc(pageShort(photoMonth(p))) + (otherYear(p) ? " " + otherYear(p) : "") + (nb === 1 ? " →" : "") + "</span>" : "") + q + "</button>";
 }
 function miniSheet(pg) {
   return '<span class="sheet mini">' + LAYOUTS[pg.lay].r.map((r, k) => { const s = pg.slots[k], p = s && byName.get(s.f);
