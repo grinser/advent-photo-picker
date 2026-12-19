@@ -11,7 +11,9 @@ It writes wall-calendar-<year>.mcfx next to pages.json (-2, -3 ... if that exist
 What it does: on each page of the export it removes the template's photo frames and its automatic layout and adds one
 frame per entry in pages.json, at the position in mm and with the crop from the picker. Pages without photos keep
 their frames, emptied. Calendar grid, texts, cliparts and background stay as they are; a text field with text that a
-photo covers is moved below the photo. Any photos in the template are removed from the new file.
+photo covers is moved below the photo. The calendar starts on 1 January of the export's year. Any photos in the
+template are removed from the new file. The new file also records where each photo lies on this computer
+(file://...), including the name of your user folder, and that goes along with an order.
 
 Format as observed: the .mcfx file is SQLite with a table Files(Filename, Data, LastModified). data.mcf is the
 project XML, padded with "\\n\\x00" and 0xFB bytes to its original size. Pages pagenr 0 (cover) to 12 (December).
@@ -20,13 +22,13 @@ of the photo in its frame in units (<= 0). A photo is stored as its file in File
 <image filename="safecontainer:/NAME">."""
 import sys, os, re, json, html, shutil, sqlite3, tempfile, time, random, string
 from xml.sax.saxutils import escape
-from PIL import Image, ImageOps
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import common   # noqa: F401  switches the network off, like the other scripts
 
 OVER = 0.25   # observed: frames the software fills itself overhang by about 0.25 units, so crops don't leave a gap
-fmt = lambda v: ("%.6g" % v) if abs(v) > 1e-9 else "0"
+fmt = lambda v: ("%.4f" % v).rstrip("0").rstrip(".") if abs(v) >= 5e-5 else "0"
 
 
 def fail(msg): sys.exit("Stopped: " + msg + ". Nothing was written.")
@@ -77,24 +79,47 @@ def main():
     if not os.path.isfile(tpl): fail("no file " + tpl)
     plan = json.load(open(os.path.join(exp, "pages.json"), encoding="utf-8"))
     year = int(plan["year"]); pw, ph = plan["page_mm"]
-    out = os.path.join(exp, "wall-calendar-%d.mcfx" % year); n = 2
-    while os.path.exists(out): out = os.path.join(exp, "wall-calendar-%d-%d.mcfx" % (year, n)); n += 1
-    if os.path.realpath(out) == os.path.realpath(tpl): fail("the output would be the template")
     d = tempfile.mkdtemp()   # working copy, which may hold the template's photos: removed in any case
     try:
-        fill(exp, tpl, out, os.path.join(d, "work.mcfx"), plan, year, pw, ph)
+        tmp = os.path.join(d, "work.mcfx")
+        fill(exp, tpl, tmp, plan, year, pw, ph)
+        n = 1
+        while True:   # "xb" never opens an existing file, so nothing is overwritten, not even through a link
+            out = os.path.join(exp, "wall-calendar-%d%s.mcfx" % (year, "" if n == 1 else "-%d" % n))
+            try:
+                dst = open(out, "xb")
+                break
+            except FileExistsError:
+                n += 1
+        try:
+            with dst, open(tmp, "rb") as src: shutil.copyfileobj(src, dst)
+        except BaseException:
+            os.remove(out)   # no half-written project under the final name
+            raise
+        print("Written: " + out)
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def fill(exp, tpl, out, tmp, plan, year, pw, ph):
+def fill(exp, tpl, tmp, plan, year, pw, ph):
     shutil.copyfile(tpl, tmp); db = sqlite3.connect(tmp)
+    try:
+        fill_db(db, exp, tpl, plan, year, pw, ph)
+    finally:
+        db.close()   # an open handle would keep the working copy from being removed on Windows
+
+
+def fill_db(db, exp, tpl, plan, year, pw, ph):
+    sizes = dict(db.execute("select Filename, length(Data) from Files where Filename in ('data.mcf', 'data.mcf~')"))
     row = db.execute("select Data from Files where Filename='data.mcf'").fetchone()
     if not row: fail("the template has no data.mcf")
-    raw = row[0]; size = len(raw)
+    raw = row[0].split(b"\0", 1)[0]   # the document ends at the first NUL; older saves may follow it
     if raw.rfind(b"</fotobook>") < 0: fail("data.mcf of the template is incomplete")
     xml = raw[:raw.rfind(b"</fotobook>") + 11].decode("utf8")
-    head = re.search(r"<fotobook [^>]*>", xml).group(0)
+    template_photos = set(re.findall(r'safecontainer:/([^"]+)"', xml))
+    hm = re.search(r"<fotobook [^>]*>", xml)
+    if not hm: fail("data.mcf of the template has no <fotobook> element")
+    head = hm.group(0)
     head2, k = re.subn(r'startdatecalendarium="[^"]*"', 'startdatecalendarium="01.01.%d"' % year, head)
     if k != 1: fail("the template has no start date for the calendar")
     xml = xml.replace(head, head2, 1)
@@ -128,6 +153,11 @@ def fill(exp, tpl, out, tmp, plan, year, pw, ph):
                 pg = re.sub(r'zposition="(\d+)"', lambda q: 'zposition="%d"'
                             % (int(q.group(1)) + d if int(q.group(1)) > z0 else int(q.group(1))), pg)
             rects = [[v * 10 for v in f["mm"]] for f in frames]
+            grid = []   # calendar areas and narrow design strips; full-page design layers are background
+            for t, p in re.findall(r'<area areatype="(calendariumarea|svgarea)"[^>]*>\s*<position ([^>]*)/>', pg):
+                r = tuple(float(re.search(k + r'="([-\d.e]+)"', p).group(1))
+                          for k in ("left", "top", "width", "height"))
+                if t != "svgarea" or (r[3] < ph * 10 * 0.9 and r[2] > pw * 10 * 0.5): grid.append(r)
 
             def move_text(q):   # a text field a photo covers goes below the photos; its text stays
                 pos = q.group(2)
@@ -139,18 +169,17 @@ def fill(exp, tpl, out, tmp, plan, year, pw, ph):
                 if top + th > ph * 10: fail("no room for the text field below the photo on page %d" % nr)
                 print("  Page %d: text field moved from %.1f-%.1f mm to %.1f-%.1f mm, below the photo; check it"
                       % (nr, ty / 10, (ty + th) / 10, top / 10, (top + th) / 10))
+                if any(tx < cx + cw and cx < tx + tw and top < cy + chh and cy < top + th for cx, cy, cw, chh in grid):
+                    print("  WARNING page %d: the moved text field now covers the calendar grid" % nr)
                 return q.group(1) + re.sub(r'\btop="[^"]*"', 'top="%s"' % fmt(top), pos) + q.group(3)
 
             def per_text(q):
                 a = q.group(0)
                 if not has_text(a): print("  Page %d: text field is empty, left as it is" % nr); return a
-                return re.sub(r'(<area areatype="textarea"[^>]*>\s*<position )([^>]*)(/>)', move_text, a, count=1)
+                a2, k = re.subn(r'(<area areatype="textarea"[^>]*>\s*<position )([^>]*)(/>)', move_text, a, count=1)
+                if not k: print("  Page %d: a text field could not be read and stays where it is; check it" % nr)
+                return a2
             pg = re.sub(r'<area areatype="textarea".*?</area>', per_text, pg, flags=re.S)
-            grid = []   # calendar areas and narrow design strips; full-page design layers are background
-            for t, p in re.findall(r'<area areatype="(calendariumarea|svgarea)"[^>]*>\s*<position ([^>]*)/>', pg):
-                r = tuple(float(re.search(k + r'="([-\d.e]+)"', p).group(1))
-                          for k in ("left", "top", "width", "height"))
-                if t != "svgarea" or (r[3] < ph * 10 * 0.9 and r[2] > pw * 10 * 0.5): grid.append(r)
             new = []
             for i, f in enumerate(frames):
                 x, y, w, h = (v * 10 for v in f["mm"])
@@ -159,9 +188,13 @@ def fill(exp, tpl, out, tmp, plan, year, pw, ph):
                         print("  WARNING page %d frame %d covers the calendar grid "
                               "(frame %.1f-%.1f mm, grid %.1f-%.1f mm)"
                               % (nr, f["frame"], y / 10, (y + h) / 10, cy / 10, (cy + chh) / 10))
-                src = os.path.join(exp, f["photo"])
+                src = os.path.realpath(os.path.join(exp, f["photo"]))
+                if not src.startswith(os.path.realpath(os.path.join(exp, "originals")) + os.sep):
+                    fail("page %d frame %d: the photo is not in originals/" % (nr, f["frame"]))
                 with Image.open(src) as im:   # reads the header only
-                    iw, ih = ImageOps.exif_transpose(im).size if im.getexif().get(274, 1) != 1 else im.size
+                    if im.getexif().get(274, 1) != 1:   # export.py writes photos upright; others are not checked
+                        fail(os.path.basename(src) + " is stored sideways; export it again with export.py")
+                    iw, ih = im.size
                 sc, left, top = cutout(iw, ih, w, h, f["crop"])
                 base = re.sub(r"[^a-z0-9.]", "", os.path.basename(src).lower().replace("_", ""))
                 cont = "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(8)) + "_1_" + base
@@ -187,18 +220,19 @@ def fill(exp, tpl, out, tmp, plan, year, pw, ph):
     if xml.count("file://") != len(rels): fail("the template still refers to old file paths")
 
     data = xml.encode("utf8") + b"\n\x00"
-    if len(data) > size: fail("the XML no longer fits into data.mcf")
+    if len(data) > min(sizes.values()): fail("the XML no longer fits into data.mcf")
     keep = {"data.mcf", "data.mcf~", "folderid.xml"}
     gone = [r[0] for r in db.execute("select Filename from Files") if r[0] not in keep]
+    other = sorted(set(gone) - template_photos)
+    if other: print("Also removed from the copy (not referenced as a photo): " + ", ".join(other))
     db.executemany("delete from Files where Filename=?", [(g,) for g in gone])
-    for name in ("data.mcf", "data.mcf~"):   # the backup copy gets the same content
+    for name, size in sizes.items():   # the backup copy gets the same content, each padded to its own size
         db.execute("update Files set Data=? where Filename=?", (data + b"\xfb" * (size - len(data)), name))
     for cont, src in blobs:
         with open(src, "rb") as fh:
             db.execute("insert into Files(Filename,Data,LastModified) values(?,?,?)", (cont, fh.read(), now))
-    db.commit(); db.execute("vacuum"); db.close()
-    shutil.copyfile(tmp, out)
-    print("%d old photos removed, %d added. Written: %s" % (len(gone), len(blobs), out))
+    db.commit(); db.execute("vacuum")
+    print("%d old files removed, %d photos added." % (len(gone), len(blobs)))
 
 
 if __name__ == "__main__": main()
