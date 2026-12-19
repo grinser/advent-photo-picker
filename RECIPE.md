@@ -5,8 +5,8 @@ hand. If you want an AI agent to put them into the project for you, this recipe 
 FotoShop. It works the same way with other desktop software for photo products, as long as the project is a file on
 your computer.
 
-The repo has no script for this step. Project files of photo services are not documented, and each service has its
-own format, so your agent works it out from your own files.
+The repo has no script for the Advent calendar; for the wall calendar see below. Project files of photo services are
+not documented, and each service has its own format, so your agent works it out from your own files.
 
 ## Steps
 
@@ -49,6 +49,11 @@ Before your own photos go in, let the agent test the script with the demo's sket
 file in the software and check the cover and a few months: the frames, the crops, and that no photo covers the calendar
 grid. If it does, the template's grid is taller than the picker leaves free (the picker keeps the bottom 38 mm for
 it), so choose a design with a narrow grid.
+
+**Script (unofficial, use at your own risk).** `contrib/fill_wall_project.py` puts the export into a wall calendar you
+saved empty in your photo service's software: `python contrib/fill_wall_project.py calendar-photos/wall-2027
+empty-calendar.mcfx`. It writes a new file and never changes yours. Check every page in the software's preview before
+you order.
 
 ## Prompt for the wall calendar
 
