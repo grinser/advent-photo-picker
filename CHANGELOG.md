@@ -15,6 +15,8 @@ Each version is a [release on GitHub](https://github.com/grinser/advent-photo-pi
 
 ### Added
 
+- `contrib/fill_wall_project.py` (unofficial, at your own risk) puts the wall calendar export into a wall calendar
+  saved empty in the photo service's software and writes a new project file.
 - Export for the wall calendar: the command writes one folder per page with each photo cut to its frame and crop,
   the whole photos in `originals/`, and `pages.json` with frames in millimetres, crops and dpi. The dialog says which
   frames are still empty, which photos don't fit their layout and which have too few dpi.
